@@ -15,7 +15,8 @@ class Parser(private val sql: Sql) {
         val norm = it.string(0)
         Name(norm, norm.split(' '), byId.getValue(it.int(1)), it.intOrNull(2))
     }
-    private val byNorm: Map<String, List<Name>> = names.groupBy { it.norm }
+    // "שיר" is a song before it is a poem: the bigger category comes first.
+    private val byNorm: Map<String, List<Name>> = names.sortedByDescending { it.category.size }.groupBy { it.norm }
     private val bySound: Map<String, List<Name>> = names.groupBy { n -> n.tokens.joinToString(" ", transform = ::sound) }
     private val maxNameTokens = names.maxOf { it.tokens.size }
 
@@ -86,6 +87,8 @@ class Parser(private val sql: Sql) {
         val unknown = mutableListOf<String>()
         if (category != null || base != null) findFacets(rest, category, base, filters, unknown) else unknown += rest
 
+        // "בירה" is a capital and a drink: offer the other meaning as a button.
+        val twins = hit?.let { h -> byNorm[h.name.norm].orEmpty().map { it.category }.filter { it != category }.distinct() }.orEmpty()
         val total = maxOf(1, tokens.size)
         return Understanding(
             question = question,
@@ -94,14 +97,14 @@ class Parser(private val sql: Sql) {
             filters = filters,
             unknown = unknown,
             coverage = 1f - unknown.size.toFloat() / total,
-            suggestions = if ((category == null && base == null) || unknown.isNotEmpty()) (listOfNotNull(category) + suggest(tokens, category)).take(3) else emptyList(),
+            suggestions = if ((category == null && base == null) || unknown.isNotEmpty()) (listOfNotNull(category) + suggest(tokens, category)).take(3) else if (twins.isNotEmpty()) (listOfNotNull(category) + twins).take(3) else emptyList(),
         )
     }
 
     /** The question restarted with a category that the user picked from the quick buttons. */
     fun parseAs(question: String, category: Category): Understanding {
         val u = parse(question)
-        if (u.category == category) return u
+        if (u.category == category) return u.copy(suggestions = emptyList())
         val again = parse(category.name + " " + u.unknown.joinToString(" "))
         return again.copy(
             question = question, category = category, base = null, suggestions = emptyList(),
@@ -146,7 +149,7 @@ class Parser(private val sql: Sql) {
     }
 
     private fun fuzzyName(span: List<String>): Name? {
-        if (span.none { it.length >= 4 }) return null
+        if (span.none { it.length >= 4 } || span.all { it in stopWords }) return null
         var best: Name? = null
         var bestCost = Int.MAX_VALUE
         for (name in names) {

@@ -66,6 +66,7 @@ android {
     }
 
     testOptions.unitTests.all {
+        it.inputs.file("src/main/assets/answers.db")
         it.maxHeapSize = "2g"
         it.testLogging { showStandardStreams = true }
     }

@@ -66,7 +66,7 @@ CONTINENT_NAMES = {
 # Demonyms that Wikidata lacks or that people actually type.
 DEMONYMS = {
     "ישראל": "ישראלי|ישראלית|ישראלים|ישראליות|ישראליים|הארץ|ארץ ישראל|כחול לבן", "ארצות הברית": "אמריקאי|אמריקאית|אמריקאים|אמריקאיות|אמריקני|אמריקנית|ארהב|אמריקאיים|usa",
-    "הממלכה המאוחדת": "בריטי|בריטית|בריטים|בריטיות|בריטניה|אנגליה|אנגלי|אנגלית|אנגלים|בריטניה הגדולה", "צרפת": "צרפתי|צרפתית|צרפתים|צרפתיות", "גרמניה": "גרמני|גרמנית|גרמנים|גרמניות",
+    "הממלכה המאוחדת": "בריטי|בריטית|בריטים|בריטיות|בריטניה|בריטניה הגדולה", "צרפת": "צרפתי|צרפתית|צרפתים|צרפתיות", "גרמניה": "גרמני|גרמנית|גרמנים|גרמניות",
     "איטליה": "איטלקי|איטלקית|איטלקים|איטלקיות", "ספרד": "ספרדי|ספרדית|ספרדים|ספרדיות", "רוסיה": "רוסי|רוסית|רוסים|רוסיות", "יפן": "יפני|יפנית|יפנים|יפניות", "הרפובליקה העממית של סין": "סין|סיני|סינית|סינים|סיניות|הרפובליקה העממית של סין",
     "הודו": "הודי|הודית|הודים", "ברזיל": "ברזילאי|ברזילאית|ברזילאים", "ארגנטינה": "ארגנטינאי|ארגנטינאית|ארגנטינאים", "קנדה": "קנדי|קנדית|קנדים", "אוסטרליה": "אוסטרלי|אוסטרלית|אוסטרלים",
     "הולנד": "הולנדי|הולנדית|הולנדים", "בלגיה": "בלגי|בלגית|בלגים", "שווייץ": "שוויצרי|שוויצרית|שוויצרים|שווייצרי|שווייצרית|שוויץ|שוייץ", "אוסטריה": "אוסטרי|אוסטרית|אוסטרים", "שוודיה": "שוודי|שוודית|שוודים|שבדיה|שבדי|שבדית",
@@ -75,6 +75,71 @@ DEMONYMS = {
     "רומניה": "רומני|רומנית|רומנים", "בולגריה": "בולגרי|בולגרית", "צ'כיה": "צכי|צכית|צכים", "סרביה": "סרבי|סרבית", "קרואטיה": "קרואטי|קרואטית|קרואטים", "פורטוגל": "פורטוגלי|פורטוגלית|פורטוגזי|פורטוגזית|פורטוגזים", "מקסיקו": "מקסיקני|מקסיקנית|מקסיקנים", "קולומביה": "קולומביאני|קולומביאנית", "אורוגוואי": "אורוגוואי|אורוגוואית|אורוגואי",
     "צ'ילה": "צילאני|צילאנית", "פרו": "פרואני|פרואנית", "דרום קוריאה": "קוריאני|קוריאנית|דרום קוריאני|דרום קוריאנית|קוריאה הדרומית", "צפון קוריאה": "צפון קוריאני|צפון קוריאנית|קוריאה הצפונית", "אתיופיה": "אתיופי|אתיופית", "מרוקו": "מרוקאי|מרוקאית|מרוקאים|מרוקני", "תאילנד": "תאילנדי|תאילנדית|תאי", "וייטנאם": "וייטנאמי|וייטנאמית",
     "דרום אפריקה": "דרום אפריקאי|דרום אפריקאית|דרום אפריקני", "ג'מייקה": "גמייקני|גמייקנית", "קובה": "קובני|קובנית", "ניגריה": "ניגרי|ניגרית", "קניה": "קנייתי|קנייתית|קניה", "ניו זילנד": "ניו זילנדי|ניו זילנדית", "איחוד האמירויות הערביות": "איחוד האמירויות|האמירויות|אמירויות|אמירתי", "ערב הסעודית": "סעודי|סעודית|סעודיה"}
+# Parts of the United Kingdom, which play and compete on their own.
+UK_PARTS = {"Q21": "אנגליה|אנגלי|אנגלית|אנגלים|אנגליות", "Q22": "סקוטלנד|סקוטי|סקוטית|סקוטים|סקוטיות",
+            "Q25": "ויילס|וויילס|ולשי|ולשית|ולשים|ולשיות|וולשי|וולשית|וולשים", "Q26": "צפון אירלנד|צפון אירי|צפון אירית|צפון אירים"}
+
+
+# Areas of Israel, which people ask about but which are not official districts.
+# names -> (words in Hebrew Wikipedia categories, districts and sub-districts)
+AREAS = {
+    "צפון|הצפון|צפון הארץ|צפון ישראל": ((), ("מחוז הצפון",)),
+    "דרום|הדרום|דרום הארץ|דרום ישראל": ((), ("מחוז הדרום",)),
+    "מרכז|המרכז|מרכז הארץ|מרכז ישראל": ((), ("מחוז המרכז", "מחוז תל אביב")),
+    "נגב|הנגב": (("הנגב", "בנגב", "נגב"), ("נפת באר שבע",)),
+    "גליל|הגליל": (("הגליל", "בגליל"), ("נפת צפת", "נפת עכו")),
+    "גולן|הגולן|רמת הגולן": (("הגולן", "בגולן"), ("נפת גולן",)),
+    "עמק יזרעאל|העמק": (("יזרעאל",), ()),
+    "שרון|השרון": (("השרון", "בשרון"), ()),
+    "כרמל|הכרמל": (("הכרמל", "בכרמל"), ()),
+    "ערבה|הערבה": (("הערבה", "בערבה"), ()),
+    "שפלה|השפלה": (("השפלה", "בשפלה"), ()),
+    "מדבר יהודה": (("יהודה מדבר",), ()),
+}
+
+
+def nationalities(d, demonym):
+    """Hebrew Wikipedia category -> countries that its words mention: "מלחינים רוסים" -> Russia.
+
+    Wikidata gives Tchaikovsky the Russian Empire and Rembrandt the Dutch Republic. The plural word in
+    the category is what people mean by "a Russian composer".
+    """
+    words, plural = collections.defaultdict(set), collections.defaultdict(set)
+    for q in list(d.countries) + list(UK_PARTS):
+        title = PAREN.sub("", SHOWN.get(d.items[q][0], d.items[q][0]))
+        for n in {title} | demonym.get(q, set()):
+            m = normalize(n)
+            if len(m) > 2:
+                words[m].add(q)
+                stem = m[:-1] if m.endswith("ת") else m
+                if stem.endswith("י"):
+                    plural[stem + "ם"].add(q)
+                    plural[stem + "ים"].add(q)
+                    plural[stem + "ות"].add(q)
+                if m.endswith(("ים", "יות")):
+                    plural[m].add(q)
+    for bad in ("פרסים", "קטרים", "ערבים", "מערביים"):
+        plural.pop(bad, None)
+    known = {}
+    def look(category):
+        if category not in known:
+            ts = normalize(category.replace("_", " ")).split()
+            people, any_ = set(), set()
+            for n in (1, 2, 3):
+                for k in range(len(ts) - n + 1):
+                    w = " ".join(ts[k:k + n])
+                    before = ts[k - 1] if k else ""
+                    # "צפון קוריאנים" is not South Korea; "רבנים ספרדים" is not Spain; "מחברי רומנים" is not Romania.
+                    if w in plural and before not in ("דרום", "צפון", "מרכז", "מחברי", "כותבי", "סופרי") and \
+                            not (w in ("ספרדים", "ליטאים", "הודים") and any(t.startswith(("רבנ", "יהוד", "חכמ", "חזנ", "פוסק", "דיינ")) for t in ts)):
+                        people |= plural[w]
+                        any_ |= plural[w]
+                    any_ |= words.get(w, set())
+                    if w[0] in "במהל" and not w.endswith(("י", "ית")):  # "in England", but not "links in English".
+                        any_ |= words.get(w[1:], set())
+            known[category] = (people, any_)
+        return known[category]
+    return look
 
 
 def facts(name):
@@ -87,9 +152,14 @@ def facts(name):
             yield a, b
 
 
+UPKEEP = ("ויקיפדיה:", "ויקינתונים", "ערכים_", "דפים_", "קישורי_", "ציטוט_", "שגיאות_", "בקרת_זהויות", "קצרמר", "מדינות_וטריטוריות_דוברות")
+
+
 class Data:
     def __init__(self):
         self.items = load("items.json.gz")
+        for v in self.items.values():  # Maintenance categories say nothing about the subject.
+            v[3] = [c for c in v[3] if not c.startswith(UPKEEP)]
         self.sub = load("subcats.json.gz")
         self._p = {}
         self.title = {v[0]: q for q, v in self.items.items()}
@@ -229,6 +299,8 @@ def select(d, rule, report, group=None):
         out &= d.having("P17", c) | d.having("P27", c) | d.having("P495", c) | d.having("P1532", c)
     if not rule.get("human") and group in ("גאוגרפיה", "טבע", "בעלי חיים", "אוכל", "מדע", "טכנולוגיה", "מותגים", "שפה ועוד"):
         out -= d.having("P31", {"Q5"}) | d.having("P31", FILMS)
+    if rule.get("ancient"):
+        out = {q for q in out if (year_of(d.p("P569").get(q, ())) or -1) < 100}
     if rule.get("alive"):
         out -= d.p("P576").keys()
     if "notinst" in rule:
@@ -425,6 +497,18 @@ def main():
     used = set().union(*chosen.values())
     print("items used", len(used))
 
+    demonym = collections.defaultdict(set)
+    for q, n in facts("demonym"):
+        demonym[q].add(n)
+    for name, forms in DEMONYMS.items():
+        _, q = d.find(name)
+        if not q:
+            raise SystemExit("unknown country " + name)
+        demonym[q].update(forms.split("|"))
+    for q, forms in UK_PARTS.items():
+        demonym[q] = set(forms.split("|"))
+    look = nationalities(d, demonym)
+
     # --- facets ---
     fac = collections.defaultdict(set)  # (kind, value) -> items
     def add(kind, value, q):
@@ -434,6 +518,10 @@ def main():
 
     for prop, kind in PROP_KIND.items():
         for q, vs in d.p(prop).items():
+            if kind == "country" and len(set(vs)) > 1 and q in used and q not in d.having_human and q not in d.countries:
+                # Several countries: trust those that Hebrew Wikipedia mentions too.
+                mentioned = set().union(*(look(c)[1] for c in d.items[q][3])) if d.items[q][3] else set()
+                vs = [v for v in vs if v in mentioned] or vs
             if q in used and (kind != "border" or q in d.countries):
                 for v in vs:
                     if v[:1] == "Q" and v[1:].isdigit():
@@ -442,6 +530,13 @@ def main():
         for v in vs:
             if v in used:
                 add("work", q, v)
+    for q in used:
+        if q in d.countries:
+            continue
+        for c in d.items[q][3]:
+            people, any_ = look(c)
+            for x in people if q in d.having_human else any_ & UK_PARTS.keys():
+                add("country", x, q)
     # Continents: taken from the curated category tree, because Wikidata lists overseas territories too.
     cont = collections.defaultdict(set)
     for c, cats in CONTINENT_CATS.items():
@@ -453,6 +548,7 @@ def main():
             if q not in d.countries:
                 print("CONTINENT", c, "not a country:", t)
             cont[q].add(c)
+    languages = chosen.get("language", set())
     for q in used:
         if q in d.countries:
             for c in cont[q]:
@@ -465,8 +561,17 @@ def main():
             for h in homes:
                 if len(cont[h]) == 1:
                     got |= cont[h]
+            if q in languages and (len(got) > 1 or any(len(cont[h]) > 1 for h in homes)):
+                got = set()  # Wikidata lists every country with a few speakers.
         for c in got:
             add("continent", c, q)
+    areas = {}
+    for n, (words, districts) in enumerate(AREAS.values()):
+        for t in districts:
+            q = d.find(t)[1]
+            if not q:
+                print("AREA not found:", t)
+            areas.setdefault(q, set()).add(-(100 + n))
     parents = collections.defaultdict(set)
     for f in ("P131", "tree_P131"):
         for a, b in facts(f):
@@ -481,6 +586,17 @@ def main():
                         todo.append(x)
             for x in seen:
                 add("region", x, q)
+                for n in areas.get(x, ()):
+                    fac[(KINDS["group"], n)].add(q)
+                if x in UK_PARTS:
+                    add("country", x, q)
+    for q in used:
+        if q not in d.having_human and "Q801" in d.p("P17").get(q, ()):
+            ts = {w for c in d.items[q][3] for w in normalize(c.replace("_", " ")).split()}
+            text = " | ".join(c.replace("_", " ") for c in d.items[q][3])
+            for n, (words, _) in enumerate(AREAS.values()):
+                if ts.intersection(words) or words == ("יהודה מדבר",) and "מדבר יהודה" in text:
+                    fac[(KINDS["group"], -(100 + n))].add(q)
     # Kinds: the classes above each item, three levels up at most.
     up = collections.defaultdict(set)
     for b, subs in d.subclass.items():
@@ -497,7 +613,7 @@ def main():
                 add("type", x, q)
     for kv in [kv for kv, qs in fac.items() if kv[0] == KINDS["type"] and len(qs) > 8000]:
         del fac[kv]  # "legal person", "work": too general to ask about.
-    group_ids = {}
+    group_ids = {-(100 + n): names for n, names in enumerate(AREAS)}
     for n, (names, cats) in enumerate(GROUPS.items()):
         members = set()
         for t in cats.split("|"):
@@ -522,14 +638,6 @@ def main():
         if os.path.exists(path):
             for q, n in facts("name_" + prop):
                 extra[q].add(n)
-    demonym = collections.defaultdict(set)
-    for q, n in facts("demonym"):
-        demonym[q].add(n)
-    for name, forms in DEMONYMS.items():
-        _, q = d.find(name)
-        if not q:
-            raise SystemExit("unknown country " + name)
-        demonym[q].update(forms.split("|"))
     kinds_by_id = {v: k for k, v in KINDS.items()}
     HEADS = ("סרט", "סרטי", "סדרת", "סדרה", "מוזיקת", "משחק", "משחקי", "ספר", "ספרות", "ספרי", "שיר", "שירי", "תוכנית", "מוזיקה", "רומן", "להקת")
     MAKERS = ("author", "director", "cast", "performer", "composer", "creator", "discoverer", "founder")
@@ -551,6 +659,8 @@ def main():
                         famous[k, last] = (views.get(q, 0), value)
                 names.update(PAREN.sub("", r) for r in d.items[q][2][:12])
                 names.update(aliases.get(q, ())[:8])
+            if q in UK_PARTS:
+                names = set(UK_PARTS[q].split("|"))
             if k == "country":
                 names |= demonym.get(q, set())
             if k == "continent":

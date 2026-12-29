@@ -105,7 +105,7 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         SmallAction("✕", c::closePanel)
                     }
                     if (st.main != null) {
-                        Others(st.others)
+                        if (st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
                         Actions(copy)
                     } else {
                         Suggestions(c, st)
@@ -121,7 +121,8 @@ fun PanelUi(c: OverlayController) = AppTheme {
                     Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Main(st, reading, copied, 28, Modifier.weight(1f), copy)
                     }
-                    if (st.main != null) Others(st.others) else Suggestions(c, st)
+                    // An unclear question shows its possible meanings until one is picked.
+                    if (st.main != null && st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
                     RaritySelector(rarity) { App.session.setLevel(it) }
                     if (st.main != null) {
                         Actions(copy)

@@ -203,7 +203,7 @@
 תנו שם של פארק לאומי באפריקה ; national_park ; continent
 תנו שם של אוניברסיטה בארצות הברית ; university ; country
 תנו שם של אוניברסיטה באנגליה ; university ; country
-תנו שם של קיבוץ בגליל ; kibbutz ; region
+תנו שם של קיבוץ בגליל ; kibbutz ; group|region
 תנו שם של שכונה בתל אביב ; neighborhood ; region
 תנו שם של שכונה בירושלים ; neighborhood ; region
 תנו שם של קתדרלה באיטליה ; cathedral ; country
@@ -396,3 +396,9 @@
 תנו שם של עיר שאירחה את האולימפיאדה ; olympic_city ;
 תנו שם של ארגון בינלאומי ; intl_org ;
 תנו שם של עיר נמל ; city ; type
+תנו שם של קיבוץ בצפון ; kibbutz ; group
+תנו שם של נחל בנגב ; stream_il ; group|region
+תנו שם של מושב בגליל ; moshav ; group|region
+תנו שם של שמורת טבע בגולן ; nature_reserve ; group|region
+תנו שם של עיר בדרום הארץ ; city|city_il ; group|region
+תנו שם של בירה ; capital ;
