@@ -7,6 +7,7 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.provider.Settings
 import android.view.Display
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Owns the floating windows: the bubble, the panel and the area picker. Main thread only. */
 class OverlayController(
@@ -43,6 +45,8 @@ class OverlayController(
     private val scope: CoroutineScope,
     private val onReread: () -> Unit,
     private val onTurnOff: () -> Unit,
+    /** The system refused to show a window, normally because the permission was taken away. */
+    private val onBroken: () -> Unit,
 ) : LifecycleOwner, SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
     private val saved = SavedStateRegistryController.create(this)
@@ -53,17 +57,17 @@ class OverlayController(
         .createDisplayContext(service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY))
         .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
     private val wm = context.getSystemService(WindowManager::class.java)
-    private val density = context.resources.displayMetrics.density
+    private val density get() = context.resources.displayMetrics.density
 
     val open = MutableStateFlow(false)
     val size = MutableStateFlow(PanelSize.FULL)
     val typing = MutableStateFlow(false)
 
-    private val bubblePx = dp(BUBBLE_DP)
-    private var bubble: ComposeView? = null
-    private var panel: ComposeView? = null
-    private var picker: ComposeView? = null
-    private val bubbleParams = params(bubblePx, bubblePx)
+    private val bubblePx get() = dp(BUBBLE_DP)
+    private var bubble: DragFrame? = null
+    private var panel: DragFrame? = null
+    private var picker: DragFrame? = null
+    private val bubbleParams = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
     private val panelParams = params(0, 0)
 
     private var important: List<Box> = emptyList()
@@ -78,10 +82,11 @@ class OverlayController(
         if (!Settings.canDrawOverlays(service)) return false
         saved.performRestore(null)
         registry.currentState = Lifecycle.State.RESUMED
-        val s = screenBox()
-        bubbleParams.x = if (App.prefs.bubbleX > 0) s.right - bubblePx else 0
-        bubbleParams.y = App.prefs.bubbleY.takeIf { it >= 0 } ?: (s.height / 5)
-        bubble = view { BubbleUi(this) }.also { wm.addView(it, bubbleParams) }
+        dock(right = App.prefs.bubbleX > 0)
+        bubbleParams.y = App.prefs.bubbleY.takeIf { it >= 0 } ?: (screenBox().height / 5)
+        val b = view({ _, _ -> true }, ::dragBubble, ::dropBubble) { BubbleUi(this) }
+        if (!safe { wm.addView(b, bubbleParams) }) return false
+        bubble = b
         // A new question opens the panel by itself.
         watcher = scope.launch {
             LiveHub.reading.map { it.question?.let(HebrewText::normalize) }.distinctUntilChanged()
@@ -92,7 +97,8 @@ class OverlayController(
 
     fun hide() {
         watcher?.cancel()
-        listOfNotNull(bubble, panel, picker).forEach { runCatching { wm.removeViewImmediate(it) } }
+        watcher = null
+        listOfNotNull(bubble, panel, picker).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         bubble = null
         panel = null
         picker = null
@@ -115,6 +121,16 @@ class OverlayController(
         this.important = important
         this.keyboard = keyboardTop
         this.browserVisible = browserVisible
+        relayout()
+    }
+
+    /** The phone was turned: old positions mean nothing now. */
+    fun screenChanged() {
+        if (bubble == null) return
+        closePicker()
+        draggedTop = null
+        placement = null
+        important = emptyList()
         relayout()
     }
 
@@ -158,10 +174,12 @@ class OverlayController(
             panelParams.y = p.top
             val v = panel
             if (v == null) {
-                panel = view { PanelUi(this) }.also { wm.addView(it, panelParams) }
+                // Dragged by its top line only, so that taps and typing are never mistaken for a drag.
+                val made = view({ _, y -> !typing.value && y < dp(HANDLE_DP) }, { _, dy -> dragPanel(dy) }, {}) { PanelUi(this) }
+                if (safe { wm.addView(made, panelParams) }) panel = made
             } else {
                 v.visibility = View.VISIBLE
-                wm.updateViewLayout(v, panelParams)
+                safe { wm.updateViewLayout(v, panelParams) }
             }
         }
         b.visibility = if (p != null || picker != null) View.GONE else View.VISIBLE
@@ -170,43 +188,49 @@ class OverlayController(
 
     private fun placeBubble(range: IntRange) {
         val s = screenBox()
-        val onPath = important.filter { it.left < bubbleParams.x + bubblePx && it.right > bubbleParams.x }
+        val width = bubble?.width?.takeIf { it > 0 } ?: dp(180)
+        val left = if (onRight()) s.right - bubbleParams.x - width else bubbleParams.x
+        val onPath = important.filter { it.left < left + width && it.right > left }
         val want = App.prefs.bubbleY.takeIf { it >= 0 } ?: (s.height / 5)
         val spot = PanelPlacer.place(
             range.first, range.last, onPath, PanelSize.entries.associateWith { bubblePx }, dp(4), preferredTop = want,
         ) ?: return
         if (spot.top != bubbleParams.y) {
             bubbleParams.y = spot.top
-            bubble?.let { wm.updateViewLayout(it, bubbleParams) }
+            bubble?.let { safe { wm.updateViewLayout(it, bubbleParams) } }
         }
     }
 
-    fun dragBubble(dx: Float, dy: Float) {
-        val s = screenBox()
-        bubbleParams.x = (bubbleParams.x + dx.toInt()).coerceIn(0, s.right - bubblePx)
-        bubbleParams.y = (bubbleParams.y + dy.toInt()).coerceIn(0, s.bottom - bubblePx)
-        bubble?.let { wm.updateViewLayout(it, bubbleParams) }
+    private fun onRight() = bubbleParams.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.RIGHT
+
+    /** The bubble grows and shrinks with its text, so it hangs on the nearest side of the screen. */
+    private fun dock(right: Boolean) {
+        bubbleParams.gravity = Gravity.TOP or if (right) Gravity.RIGHT else Gravity.LEFT
+        bubbleParams.x = 0
     }
 
-    fun dropBubble() {
+    private fun dragBubble(dx: Float, dy: Float) {
+        val b = bubble ?: return
         val s = screenBox()
-        val right = bubbleParams.x + bubblePx / 2 > s.centerX
-        bubbleParams.x = if (right) s.right - bubblePx else 0
+        val along = if (onRight()) -dx else dx
+        bubbleParams.x = (bubbleParams.x + along.roundToInt()).coerceIn(0, maxOf(0, s.width - b.width))
+        bubbleParams.y = (bubbleParams.y + dy.roundToInt()).coerceIn(0, maxOf(0, s.height - bubblePx))
+        safe { wm.updateViewLayout(b, bubbleParams) }
+    }
+
+    private fun dropBubble() {
+        val b = bubble ?: return
+        val center = bubbleParams.x + b.width / 2
+        val right = if (onRight()) center < screenBox().width / 2 else center > screenBox().width / 2
+        dock(right)
         App.prefs.bubbleX = if (right) 1 else 0
         App.prefs.bubbleY = bubbleParams.y
-        bubble?.let { wm.updateViewLayout(it, bubbleParams) }
+        safe { wm.updateViewLayout(b, bubbleParams) }
         placeBubble(usable())
     }
 
-    private var dragY = 0f
-
-    fun startPanelDrag() {
-        dragY = panelParams.y.toFloat()
-    }
-
-    fun dragPanel(dy: Float) {
-        dragY += dy
-        draggedTop = dragY.toInt()
+    private fun dragPanel(dy: Float) {
+        draggedTop = (draggedTop ?: panelParams.y) + dy.roundToInt()
         relayout()
     }
 
@@ -216,7 +240,7 @@ class OverlayController(
         typing.value = on
         val f = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         panelParams.flags = if (on) panelParams.flags and f.inv() else panelParams.flags or f
-        panel?.let { wm.updateViewLayout(it, panelParams) }
+        panel?.let { safe { wm.updateViewLayout(it, panelParams) } }
         relayout()
     }
 
@@ -235,7 +259,7 @@ class OverlayController(
     fun pickRegion() {
         if (picker != null) return
         val s = screenBox()
-        picker = view {
+        val made = view({ _, _ -> false }, { _, _ -> }, {}) {
             RegionPickerUi(
                 onDone = { box ->
                     App.prefs.setRegion(
@@ -254,24 +278,41 @@ class OverlayController(
                 },
                 onCancel = ::closePicker,
             )
-        }.also { wm.addView(it, params(s.width, s.height)) }
+        }
+        if (safe { wm.addView(made, params(s.width, s.height)) }) picker = made
         relayout()
     }
 
     private fun closePicker() {
-        picker?.let { wm.removeView(it) }
+        picker?.let { runCatching { wm.removeView(it) } } ?: return
         picker = null
         relayout()
     }
 
-    private fun view(content: @Composable () -> Unit) = ComposeView(context).apply {
+    /** Window calls fail when the permission is taken away in the middle; that must not crash the browser session. */
+    private fun safe(action: () -> Unit): Boolean = try {
+        action()
+        true
+    } catch (e: RuntimeException) {
+        Log.w("RareAnswers", "window refused", e)
+        scope.launch { onBroken() }
+        false
+    }
+
+    private fun view(
+        handle: (Float, Float) -> Boolean, onDrag: (Float, Float) -> Unit, onDrop: () -> Unit, content: @Composable () -> Unit,
+    ) = DragFrame(context, handle, onDrag, onDrop).apply {
         setViewTreeLifecycleOwner(this@OverlayController)
         setViewTreeSavedStateRegistryOwner(this@OverlayController)
-        setContent {
-            // The panel has fixed heights, so very large system fonts are limited here.
-            val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.1f)), content = content)
-        }
+        addView(
+            ComposeView(context).apply {
+                setContent {
+                    // The panel has fixed heights, so very large system fonts are limited here.
+                    val d = LocalDensity.current
+                    CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.1f)), content = content)
+                }
+            },
+        )
     }
 
     private fun params(w: Int, h: Int) = WindowManager.LayoutParams(
@@ -289,7 +330,10 @@ class OverlayController(
     private fun dp(v: Int) = (v * density).toInt()
 
     companion object {
-        const val BUBBLE_DP = 52
+        const val BUBBLE_DP = 48
+
+        /** Height of the top line, by which the panel is dragged. */
+        const val HANDLE_DP = 38
 
         fun heightDp(size: PanelSize) = when (size) {
             PanelSize.FULL -> 282

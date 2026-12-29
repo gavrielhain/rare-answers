@@ -9,7 +9,7 @@
 - [x] First test on a real Galaxy A35 (Android 16): failed, questions were not read and no answers came
 - Fixing round 2:
   - [x] Self-update: check at start and from settings, dialog, progress, system installer, same signing key checked in every build
-  - [ ] Check screen, report, bubble state always visible
+  - [x] Check screen with a report to copy, bubble state always visible, smooth dragging, comes back after the system closed the app
   - [ ] Reading: all windows and nodes, pixel-art text recognition, area marking, stability, tap to fix
   - [ ] Answers: database checked in the build, closest level, closest categories
   - [ ] Bug review and full path tests on images

@@ -2,9 +2,12 @@ package com.rareanswers.app.live
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.res.Configuration
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Toast
 import com.rareanswers.app.App
 import com.rareanswers.app.core.Box
 import com.rareanswers.app.core.HebrewText
@@ -19,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -55,9 +59,18 @@ class LiveService : AccessibilityService() {
     override fun onServiceConnected() {
         LiveHub.serviceConnected.value = true
         listen(null)
+        // The system closed the app in the middle of a match: come back without being asked.
+        val lost = System.currentTimeMillis() - App.prefs.bubbleOnAt
+        if (App.prefs.bubbleOnAt > 0 && lost < COME_BACK_MS && Settings.canDrawOverlays(this)) LiveHub.bubbleOn.value = true
         main.launch {
             combine(LiveHub.bubbleOn, App.prefs.browser) { on, browser -> if (on) browser else null }
-                .collectLatest { browser -> if (browser != null) start(browser) else stop() }
+                .distinctUntilChanged()
+                .collectLatest { browser ->
+                    if (browser != null) start(browser) else {
+                        App.prefs.bubbleOnAt = 0
+                        stop()
+                    }
+                }
         }
     }
 
@@ -66,6 +79,12 @@ class LiveService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay?.screenChanged()
+        reread()
+    }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         shutdown()
@@ -78,10 +97,12 @@ class LiveService : AccessibilityService() {
     }
 
     private fun shutdown() {
+        if (!LiveHub.serviceConnected.value) return
+        if (LiveHub.bubbleOn.value) LiveHub.problem.value = "שירות הנגישות כבה באמצע, ולכן הבועה נסגרה. הדליקו אותו שוב בשלב 1."
         stop()
+        main.cancel() // Before the bubble is marked off, so that the match can come back by itself.
         LiveHub.serviceConnected.value = false
         LiveHub.bubbleOn.value = false
-        main.cancel()
     }
 
     /** Limits events to one browser; null turns events off. */
@@ -96,6 +117,7 @@ class LiveService : AccessibilityService() {
                 AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
             notificationTimeout = 50
         }
+        info = serviceInfo?.let { "events=${it.eventTypes} flags=${it.flags} capabilities=${it.capabilities}" }.orEmpty()
     }
 
     private fun start(browser: String) {
@@ -103,8 +125,12 @@ class LiveService : AccessibilityService() {
         listen(browser)
         LiveHub.reading.value = Reading()
         App.session.clear()
-        overlay = OverlayController(this, main, onReread = ::reread, onTurnOff = { LiveHub.bubbleOn.value = false })
-            .also { if (!it.show()) { overlay = null; LiveHub.bubbleOn.value = false; return } }
+        LiveHub.traces.value = emptyList()
+        val o = OverlayController(this, main, onReread = ::reread, onTurnOff = { LiveHub.bubbleOn.value = false }, onBroken = ::overlayLost)
+        if (!o.show()) return overlayLost()
+        overlay = o
+        LiveHub.problem.value = null
+        if (App.prefs.bubbleOnAt == 0L) App.prefs.bubbleOnAt = System.currentTimeMillis()
         lastSeen = 0
         lastQuestionAt = SystemClock.uptimeMillis()
         ocrQuestion = null
@@ -113,7 +139,15 @@ class LiveService : AccessibilityService() {
             withContext(Dispatchers.IO) { runCatching(ocr::prepare).onFailure { Log.w(TAG, "text recognition failed to load", it) } }
         }
         loop = main.launch(worker) {
+            // Written only after a while: an app that crashes at once must not come back forever.
+            var marked = System.currentTimeMillis()
             while (isActive) {
+                val now = System.currentTimeMillis()
+                if (now - marked > 20_000) {
+                    marked = now
+                    App.prefs.bubbleOnAt = now
+                }
+                if (!Settings.canDrawOverlays(this@LiveService)) withContext(Dispatchers.Main) { overlayLost() }
                 val byEvent = withTimeoutOrNull(POLL_MS) { trigger.receive() } != null
                 delay(30) // Lets a burst of page changes settle into one read.
                 runCatching { readOnce(browser, fresh = !byEvent || forced) }
@@ -126,6 +160,14 @@ class LiveService : AccessibilityService() {
         }
     }
 
+    /** The permission to draw over other apps is missing or was taken away. */
+    private fun overlayLost() {
+        if (!LiveHub.bubbleOn.value) return
+        LiveHub.problem.value = "אין הרשאה להצגה מעל אפליקציות אחרות, ולכן הבועה נסגרה. אשרו אותה בשלב 2."
+        Toast.makeText(this, "הבועה נסגרה: חסרה הרשאה להצגה מעל אפליקציות", Toast.LENGTH_LONG).show()
+        LiveHub.bubbleOn.value = false
+    }
+
     private fun stop() {
         loop?.cancel()
         loop = null
@@ -136,7 +178,7 @@ class LiveService : AccessibilityService() {
         listen(null)
         LiveHub.reading.value = Reading()
         ocrQuestion = null
-        main.launch(worker) { ocr.close() }
+        CoroutineScope(worker).launch { ocr.close() } // Not in the main scope, which may be cancelled right now.
     }
 
     fun reread() {
@@ -165,8 +207,13 @@ class LiveService : AccessibilityService() {
         val region = App.prefs.region.value?.toPixels(screen)
         val important = answerArea(page.texts, screen)
 
+        val base = Trace(
+            at = System.currentTimeMillis(), browser = browser, address = page.address, windows = page.windows, screen = screen,
+            region = region, keyboardTop = keyboard, page = page.texts, pageMillis = SystemClock.uptimeMillis() - started,
+        )
         val found = detector.detect(page.texts, screen, region)
         if (found != null) {
+            LiveHub.trace(base.copy(question = found.text, raw = found.text, source = Source.PAGE_TEXT))
             lastQuestionAt = started
             ocrQuestion = null
             publish(
@@ -183,15 +230,23 @@ class LiveService : AccessibilityService() {
             val area = region ?: defaultArea(page.webBox ?: screen, keyboard)
             val result = ocr.read(page.windowId, area, force) {
                 ocrQuestion = null
-                publish(ReadStatus.NO_QUESTION, null, important, keyboard, Source.SCREENSHOT, 0)
+                publish(ReadStatus.READING, null, important, keyboard, Source.SCREENSHOT, 0)
             }
             when (val r = result) {
                 is OcrReader.Result.Texts -> {
                     val hit = detector.detect(r.texts, screen, region)
                     ocrQuestion = hit?.let { OcrHit(it.text, it.box) }
+                    val took = SystemClock.uptimeMillis() - started
+                    LiveHub.trace(
+                        base.copy(
+                            question = hit?.text, raw = hit?.text, source = Source.SCREENSHOT, ocrMillis = took,
+                            ocr = listOf(OcrRun("page", area, r.texts.joinToString("\n") { it.text }, 0, took)),
+                        ),
+                    )
                     ocr.watch(hit?.box)
                 }
                 OcrReader.Result.Blocked -> {
+                    LiveHub.trace(base.copy(ocrProblem = "SECURE_WINDOW"))
                     publish(ReadStatus.SCREENSHOT_BLOCKED, null, important, keyboard, Source.SCREENSHOT, 0)
                     return
                 }
@@ -253,11 +308,16 @@ class LiveService : AccessibilityService() {
         overlay?.layout(important, keyboard, browserVisible = status != ReadStatus.OTHER_APP)
     }
 
-    private companion object {
-        const val TAG = "RareAnswers"
-        const val POLL_MS = 700L
-        const val MIN_GAP_MS = 90L
-        const val OCR_GAP_MS = 500L
-        const val OCR_DELAY_MS = 500L
+    companion object {
+        /** What the service asked the system for, for the report. */
+        @Volatile
+        var info = ""
+            private set
+        private const val TAG = "RareAnswers"
+        private const val COME_BACK_MS = 3 * 60_000L
+        private const val POLL_MS = 700L
+        private const val MIN_GAP_MS = 90L
+        private const val OCR_GAP_MS = 500L
+        private const val OCR_DELAY_MS = 500L
     }
 }

@@ -6,16 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -42,25 +43,32 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rareanswers.app.App
 import com.rareanswers.app.R
-import com.rareanswers.app.core.PanelSize
 import com.rareanswers.app.ui.AppTheme
 
+/** Always says in Hebrew what is going on, or the answer itself. */
 @Composable
 fun BubbleUi(c: OverlayController) = AppTheme {
-    Box(
-        Modifier.fillMaxSize().padding(2.dp).background(Color(0xFF3B2A6B), CircleShape)
-            .border(2.dp, Color.White, CircleShape)
-            .pointerInput(Unit) { detectTapGestures { c.openPanel() } }
-            .pointerInput(Unit) {
-                detectDragGestures(onDragEnd = c::dropBubble) { change, d ->
-                    change.consume()
-                    c.dragBubble(d.x, d.y)
-                }
-            },
-        contentAlignment = Alignment.Center,
+    val reading by LiveHub.reading.collectAsState()
+    val panel by App.session.state.collectAsState()
+    val database by App.database.collectAsState()
+    val state = bubbleState(reading, panel, database)
+    val color = when (state.tone) {
+        Tone.BUSY -> Color(0xFF3B2A6B)
+        Tone.GOOD -> Color(0xFF1B5E20)
+        Tone.WARN -> Color(0xFF9A3B00)
+    }
+    Row(
+        Modifier.height(OverlayController.BUBBLE_DP.dp).padding(2.dp).background(color, CircleShape).border(2.dp, Color.White, CircleShape)
+            .clip(CircleShape).clickable(onClick = c::openPanel).padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.ic_foreground), contentDescription = "פתיחת תשובה נדירה")
+        Image(painterResource(R.drawable.ic_foreground), contentDescription = "פתיחת תשובה נדירה", Modifier.size(40.dp))
+        Text(
+            state.text, Modifier.widthIn(max = 116.dp), color = Color.White, fontSize = 13.sp, lineHeight = 15.sp,
+            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -68,7 +76,8 @@ fun statusText(r: Reading): String = when (r.status) {
     ReadStatus.WAITING -> "ממתין לשאלה..."
     ReadStatus.OTHER_APP -> "עברו לדפדפן שבחרתם"
     ReadStatus.OTHER_SITE -> "הדף הפתוח הוא לא אתר המשחק"
-    ReadStatus.NO_QUESTION -> "לא מזהה שאלה על המסך"
+    ReadStatus.NO_QUESTION -> "מחפש שאלה על המסך"
+    ReadStatus.READING -> "קורא מתמונה..."
     ReadStatus.SCREENSHOT_BLOCKED -> "הדפדפן חוסם צילום מסך (גלישה בסתר?)"
     ReadStatus.OK -> when (r.source) {
         Source.PAGE_TEXT -> "נקרא מטקסט הדף, ${r.millis} אלפיות שנייה"

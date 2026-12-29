@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -141,12 +139,7 @@ fun PanelUi(c: OverlayController) = AppTheme {
 @Composable
 private fun Header(c: OverlayController, reading: Reading, st: PanelState, onMore: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(34.dp).pointerInput(Unit) {
-            detectVerticalDragGestures(onDragStart = { c.startPanelDrag() }) { change, dy ->
-                change.consume()
-                c.dragPanel(dy)
-            }
-        },
+        Modifier.fillMaxWidth().height(34.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -16,6 +16,11 @@ class AnswerDb private constructor(private val db: SQLiteDatabase) : Sql {
             ArrayList<T>(c.count).also { while (c.moveToNext()) it += map(row) }
         }
 
+    private fun check() {
+        val n = query("SELECT COUNT(*) FROM category WHERE size > 0") { it.int(0) }.first()
+        check(n > 0) { "the answers database is empty" }
+    }
+
     private fun inline(sql: String, args: List<Any>): String {
         if (args.none { it is Number }) return sql
         val rest = args.iterator()
@@ -46,7 +51,13 @@ class AnswerDb private constructor(private val db: SQLiteDatabase) : Sql {
                 context.assets.open(NAME).use { from -> tmp.outputStream().use { from.copyTo(it, 1 shl 16) } }
                 check(tmp.renameTo(file))
             }
-            return AnswerDb(SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY))
+            return try {
+                AnswerDb(SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)).also { it.check() }
+            } catch (e: RuntimeException) {
+                // A copy that was cut off in the middle is made again at the next start.
+                file.delete()
+                throw e
+            }
         }
     }
 }

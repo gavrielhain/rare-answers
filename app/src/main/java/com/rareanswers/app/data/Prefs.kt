@@ -58,6 +58,11 @@ class Prefs(context: Context) {
         get() = sp.getString("token", "").orEmpty()
         set(value) = sp.edit { putString("token", value.trim()) }
 
+    /** When the bubble was last known to be on, 0 after the user turned it off. */
+    var bubbleOnAt: Long
+        get() = sp.getLong("bubbleOnAt", 0)
+        set(value) = sp.edit { putLong("bubbleOnAt", value) }
+
     var bubbleX: Int
         get() = sp.getInt("bubbleX", 0)
         set(value) = sp.edit { putInt("bubbleX", value) }

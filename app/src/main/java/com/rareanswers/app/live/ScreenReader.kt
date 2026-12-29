@@ -14,6 +14,8 @@ data class PageSnapshot(
     val texts: List<ScreenText>,
     /** Address bar text when it is visible, null when unknown. */
     val address: String?,
+    /** Short description of the windows on the screen, for the check screen. */
+    val windows: List<String> = emptyList(),
 )
 
 /** Reads the visible page text of the chosen browser through the accessibility tree. */
@@ -40,6 +42,10 @@ class ScreenReader(private val service: AccessibilityService) {
             webBox = null,
             texts = emptyList(),
             address = address(root, browser),
+            windows = service.windows.map { w ->
+                val r = Rect().also(w::getBoundsInScreen)
+                "type=${w.type} active=${w.isActive} ${w.root?.packageName} [${r.left},${r.top},${r.right},${r.bottom}]"
+            },
         ).let { base ->
             val out = ArrayList<ScreenText>(64)
             val web = findWeb(root, 0)

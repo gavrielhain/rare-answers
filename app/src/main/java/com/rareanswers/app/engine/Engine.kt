@@ -7,6 +7,8 @@ import kotlin.math.roundToInt
 /** Finds verified answers in the local database and ranks them by rarity. */
 class Engine(private val sql: Sql) {
     val parser = Parser(sql)
+    val itemCount: Int = sql.query("SELECT COUNT(*) FROM item") { it.int(0) }.first()
+    val dataVersion: String = sql.query("SELECT v FROM meta WHERE k = 'created'") { it.string(0) }.firstOrNull().orEmpty()
 
     @Volatile
     var learning = Learning()

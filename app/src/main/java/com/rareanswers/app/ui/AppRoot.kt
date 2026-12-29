@@ -23,7 +23,7 @@ import com.rareanswers.app.App
 import com.rareanswers.app.R
 
 private val tabs = listOf(
-    "ראשי" to R.drawable.ic_home, "תרגול" to R.drawable.ic_timer, "למידה" to R.drawable.ic_check, "הגדרות" to R.drawable.ic_tune,
+    "ראשי" to R.drawable.ic_home, "תרגול" to R.drawable.ic_timer, "למידה" to R.drawable.ic_check, "בדיקה" to R.drawable.ic_search, "הגדרות" to R.drawable.ic_tune,
 )
 
 @Composable
@@ -47,6 +47,7 @@ fun AppRoot() {
                 0 -> HomeScreen()
                 1 -> PracticeScreen()
                 2 -> LearningScreen()
+                3 -> CheckScreen()
                 else -> SettingsScreen()
             }
         }

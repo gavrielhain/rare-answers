@@ -33,10 +33,15 @@ class App : Application() {
                 e.learning = learning.learning.value
                 e.ask("תנו שם של מדינה באפריקה") // Warms up the caches before the first real question.
                 _engine.value = e
+                _database.value = true
                 _practice.value = Practice(db, e)
                 Log.i("RareAnswers", "database ready in ${System.currentTimeMillis() - start} ms")
                 learning.learning.collectLatest { e.learning = it }
-            }.onFailure { Log.e("RareAnswers", "database failed", it) }
+            }.onFailure {
+                Log.e("RareAnswers", "database failed", it)
+                CrashLog.note(this@App, "database", it)
+                _database.value = false
+            }
         }
     }
 
@@ -44,6 +49,10 @@ class App : Application() {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val _engine = MutableStateFlow<Engine?>(null)
         val engine: StateFlow<Engine?> = _engine
+        private val _database = MutableStateFlow<Boolean?>(null)
+
+        /** Null while the answers are loading, false when they could not be opened. */
+        val database: StateFlow<Boolean?> = _database
         private val _practice = MutableStateFlow<Practice?>(null)
         val practice: StateFlow<Practice?> = _practice
         lateinit var prefs: Prefs

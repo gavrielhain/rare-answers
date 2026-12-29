@@ -48,6 +48,7 @@ fun HomeScreen() {
     val site by App.prefs.site.collectAsState()
     val connected by LiveHub.serviceConnected.collectAsState()
     val on by LiveHub.bubbleOn.collectAsState()
+    val problem by LiveHub.problem.collectAsState()
     val ready = accessibility && overlay && browser != null
 
     Column(
@@ -66,6 +67,7 @@ fun HomeScreen() {
                     },
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                 )
+                problem?.let { Text(it, color = Color(0xFFC62828), fontWeight = FontWeight.Bold) }
                 if (ready && !connected) {
                     Text("שירות הנגישות מופעל אבל לא מחובר. כבו והדליקו אותו מחדש בהגדרות הנגישות.")
                 }
