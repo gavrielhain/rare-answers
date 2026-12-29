@@ -1,0 +1,88 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+val signingProps = Properties().apply {
+    rootProject.file("signing/signing.properties").inputStream().use { load(it) }
+}
+
+android {
+    namespace = "com.rareanswers.app"
+    compileSdk = 37
+    compileSdkMinor = 2
+
+    defaultConfig {
+        applicationId = "com.rareanswers.app"
+        minSdk = 30
+        targetSdk = 36
+        val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionCode = run
+        versionName = "1.0.$run"
+        // arm64 for phones, x86_64 for the CI emulator.
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    signingConfigs {
+        create("fixed") {
+            storeFile = rootProject.file("signing/release.keystore")
+            storePassword = signingProps.getProperty("storePassword")
+            keyAlias = signingProps.getProperty("keyAlias")
+            keyPassword = signingProps.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("fixed")
+        }
+        debug {
+            signingConfig = signingConfigs.getByName("fixed")
+        }
+    }
+
+    androidResources {
+        // Read through file descriptors, so they must stay uncompressed.
+        noCompress += listOf("traineddata")
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds = false
+    }
+
+    testOptions.unitTests.all {
+        it.maxHeapSize = "2g"
+        it.testLogging { showStandardStreams = true }
+    }
+}
+
+dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.savedstate)
+    implementation(libs.coroutines.android)
+    implementation(libs.tesseract)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.sqlite.jdbc)
+    testImplementation(libs.json)
+}

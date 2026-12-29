@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">תשובה נדירה</string>
+    <string name="service_summary">קורא את השאלה מהדפדפן שבחרת, רק כשהבועה פעילה</string>
+    <string name="service_description">השירות קורא את הטקסט שמופיע בדפדפן שבחרת, רק בזמן שהבועה פעילה, כדי לזהות את שאלת הטריוויה ולהציע תשובה.\n\nשום דבר מהמסך לא נשמר ולא נשלח. השירות לא מקליד ולא לוחץ במקומך.</string>
+</resources>
