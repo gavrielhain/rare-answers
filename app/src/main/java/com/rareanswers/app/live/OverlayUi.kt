@@ -78,43 +78,6 @@ fun statusText(r: Reading): String = when (r.status) {
 }
 
 @Composable
-fun PanelUi(c: OverlayController) = AppTheme {
-    val reading by LiveHub.reading.collectAsState()
-    val size by c.size.collectAsState()
-    Surface(
-        Modifier.fillMaxSize(), shape = RoundedCornerShape(16.dp), shadowElevation = 4.dp,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            Row(
-                Modifier.fillMaxWidth().pointerInput(Unit) {
-                    detectVerticalDragGestures(onDragStart = { c.startPanelDrag() }) { change, dy ->
-                        change.consume()
-                        c.dragPanel(dy)
-                    }
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    reading.question ?: statusText(reading), Modifier.weight(1f),
-                    fontWeight = FontWeight.Bold, fontSize = if (size == PanelSize.MINI) 16.sp else 20.sp,
-                    maxLines = if (size == PanelSize.FULL) 3 else 1, overflow = TextOverflow.Ellipsis,
-                )
-                SmallAction("קרא שוב", c::reread)
-                SmallAction("✕", c::closePanel)
-            }
-            if (size != PanelSize.MINI) {
-                Text(statusText(reading), fontSize = 13.sp, color = Color(0xFF666666))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SmallAction("סימון אזור השאלה", c::pickRegion)
-                    SmallAction("כיבוי הבועה", c::turnOff)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun SmallAction(label: String, onClick: () -> Unit) {
     Text(
         label,

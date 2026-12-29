@@ -1,5 +1,7 @@
 package com.rareanswers.app.live
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -215,6 +217,18 @@ class OverlayController(
         relayout()
     }
 
+    /** A question typed by the user, for when reading fails. */
+    fun submitTyped(text: String) {
+        setTyping(false)
+        if (text.isBlank()) return
+        LiveHub.reading.value = Reading(ReadStatus.OK, text.trim(), Source.MANUAL)
+        App.session.ask(text.trim())
+    }
+
+    fun copy(text: String) {
+        service.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("answer", text))
+    }
+
     fun pickRegion() {
         if (picker != null) return
         val s = screenBox()
@@ -271,8 +285,8 @@ class OverlayController(
         const val BUBBLE_DP = 52
 
         fun heightDp(size: PanelSize) = when (size) {
-            PanelSize.FULL -> 252
-            PanelSize.COMPACT -> 136
+            PanelSize.FULL -> 272
+            PanelSize.COMPACT -> 144
             PanelSize.MINI -> 60
         }
     }

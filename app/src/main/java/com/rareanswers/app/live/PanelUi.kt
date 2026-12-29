@@ -1,0 +1,329 @@
+package com.rareanswers.app.live
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.rareanswers.app.App
+import com.rareanswers.app.core.PanelSize
+import com.rareanswers.app.engine.Answer
+import com.rareanswers.app.engine.Confidence
+import com.rareanswers.app.ui.AppTheme
+import com.rareanswers.app.ui.belts
+import kotlinx.coroutines.delay
+
+fun confidenceMark(c: Confidence) = when (c) {
+    Confidence.HIGH -> "●"
+    Confidence.MEDIUM -> "◐"
+    Confidence.LOW -> "○"
+}
+
+fun confidenceText(c: Confidence) = when (c) {
+    Confidence.HIGH -> "ביטחון גבוה"
+    Confidence.MEDIUM -> "ביטחון בינוני"
+    Confidence.LOW -> "ביטחון נמוך"
+}
+
+private val muted = Color(0xFF5F5B66)
+
+@Composable
+fun PanelUi(c: OverlayController) = AppTheme {
+    val reading by LiveHub.reading.collectAsState()
+    val size by c.size.collectAsState()
+    val typing by c.typing.collectAsState()
+    val st by App.session.state.collectAsState()
+    val rarity by App.prefs.rarity.collectAsState()
+    var more by remember { mutableStateOf(false) }
+    var copied by remember(st.main) { mutableStateOf(false) }
+    val copy: () -> Unit = { st.main?.let { c.copy(it.name); copied = true } }
+
+    Surface(
+        Modifier.fillMaxSize(), shape = RoundedCornerShape(16.dp), shadowElevation = 4.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            if (typing) {
+                Typing(c)
+                return@Column
+            }
+            when (size) {
+                PanelSize.MINI -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                    Main(st, reading, copied, 20, Modifier.weight(1f), copy)
+                    if (st.main != null) {
+                        SmallAction("העתקה", copy)
+                        SmallAction("אחרת") { App.session.another() }
+                    } else {
+                        SmallAction("קרא שוב", c::reread)
+                    }
+                    SmallAction("✕", c::closePanel)
+                }
+
+                PanelSize.COMPACT -> {
+                    Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Main(st, reading, copied, 24, Modifier.weight(1f), copy)
+                        SmallAction("קרא שוב", c::reread)
+                        SmallAction("✕", c::closePanel)
+                    }
+                    if (st.main != null) {
+                        Others(st.others)
+                        Actions(copy)
+                    } else {
+                        Suggestions(c, st)
+                    }
+                }
+
+                PanelSize.FULL -> {
+                    Header(c, reading, st) { more = !more }
+                    if (more) {
+                        More(c, reading) { more = false }
+                        return@Column
+                    }
+                    Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Main(st, reading, copied, 28, Modifier.weight(1f), copy)
+                    }
+                    if (st.main != null) Others(st.others) else Suggestions(c, st)
+                    RaritySelector(rarity) { App.session.setLevel(it) }
+                    if (st.main != null) {
+                        Actions(copy)
+                        Feedback(st)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(c: OverlayController, reading: Reading, st: PanelState, onMore: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(34.dp).pointerInput(Unit) {
+            detectVerticalDragGestures(onDragStart = { c.startPanelDrag() }) { change, dy ->
+                change.consume()
+                c.dragPanel(dy)
+            }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            st.understanding?.title?.takeIf { it.isNotEmpty() } ?: reading.question ?: statusText(reading),
+            Modifier.weight(1f), fontSize = 13.sp, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp,
+        )
+        SmallAction("קרא שוב", c::reread)
+        SmallAction("הקלדה") { c.setTyping(true) }
+        SmallAction("עוד", onMore)
+        SmallAction("✕", c::closePanel)
+    }
+}
+
+/** The one big answer, or an honest line saying why there is none. */
+@Composable
+private fun Main(st: PanelState, reading: Reading, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit) {
+    val main = st.main
+    if (main == null) {
+        val text = when {
+            st.searching && st.understanding != null -> "אין תשובה במאגר. מחפש באינטרנט..."
+            st.searching -> "מחפש..."
+            st.question == null -> statusText(reading)
+            st.understanding == null -> statusText(reading)
+            st.exhausted -> "כל התשובות המתאימות כבר היו במשחק הזה"
+            st.understanding.unknown.isNotEmpty() -> "לא הבנתי: \"${st.understanding.unknown.joinToString(" ")}\""
+            else -> "אין תשובה מאומתת"
+        }
+        Text(text, modifier.padding(horizontal = 4.dp), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val belt = belts[main.level - 1]
+    Row(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onCopy), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(horizontal = 6.dp).size(22.dp).background(belt.color, CircleShape).border(1.dp, Color(0xFF777777), CircleShape))
+        Column {
+            Text(
+                main.name, fontWeight = FontWeight.Bold, fontSize = (if (main.name.length > 18) size - 7 else size).sp,
+                lineHeight = size.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                listOfNotNull(
+                    if (copied) "הועתק" else null, belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
+                    if (main.live) "מהאינטרנט" else null,
+                    st.understanding?.unknown?.takeIf { it.isNotEmpty() }?.let { "לא נבדק: ${it.joinToString(" ")}" },
+                ).joinToString(" · "),
+                fontSize = 12.sp, lineHeight = 14.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Others(list: List<Answer>) {
+    Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        list.forEach { a ->
+            val belt = belts[a.level - 1]
+            Row(
+                Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { App.session.use(a) }.padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).background(belt.color, CircleShape).border(1.dp, Color(0xFF777777), CircleShape))
+                Text(
+                    a.name, Modifier.weight(1f).padding(horizontal = 4.dp), fontSize = 13.sp, lineHeight = 15.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                Text(confidenceMark(a.confidence), fontSize = 12.sp, color = muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Suggestions(c: OverlayController, st: PanelState) {
+    val list = st.understanding?.suggestions.orEmpty()
+    Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (list.isEmpty()) {
+            if (st.question != null && !st.searching) Pill("הקלדת השאלה") { c.setTyping(true) }
+        } else {
+            list.forEach { cat -> Pill(cat.name) { App.session.choose(cat) } }
+        }
+    }
+}
+
+@Composable
+private fun RowScope.Pill(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable(onClick = onClick).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label, fontSize = 14.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun Actions(onCopy: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("אחרת") { App.session.another() }
+        Pill("נדיר יותר") { App.session.rarer() }
+        Pill("בטוח יותר") { App.session.safer() }
+        Pill("העתקה", onCopy)
+    }
+}
+
+/** Seven belts; the chosen one is remembered. */
+@Composable
+fun RaritySelector(selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        belts.forEachIndexed { i, belt ->
+            val on = selected == i + 1
+            Box(
+                Modifier.weight(if (on) 1.8f else 1f).height(36.dp).padding(vertical = if (on) 0.dp else 4.dp)
+                    .clip(RoundedCornerShape(8.dp)).background(belt.color)
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color(0xFF999999), RoundedCornerShape(8.dp))
+                    .clickable { onSelect(i + 1) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(if (on) belt.name else "${i + 1}", color = belt.onColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Feedback(st: PanelState) {
+    val mark = st.mark
+    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (mark == null) {
+            Text("איך היה?", fontSize = 13.sp, color = muted)
+            Pill("✓ התקבלה") { App.session.mark(true, null) }
+            Pill("✗ נדחתה") { App.session.mark(false, null) }
+        } else {
+            Text(if (mark.belt == null) "איזו חגורה?" else "נשמר", fontSize = 13.sp, color = muted)
+            BeltPicker(mark.belt) { App.session.mark(true, it) }
+        }
+    }
+}
+
+@Composable
+fun RowScope.BeltPicker(selected: Int?, onPick: (Int) -> Unit) {
+    belts.forEachIndexed { i, belt ->
+        Box(
+            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp)).background(belt.color)
+                .border(if (selected == i + 1) 3.dp else 1.dp, if (selected == i + 1) Color(0xFF4A3580) else Color(0xFF999999), RoundedCornerShape(8.dp))
+                .clickable { onPick(i + 1) },
+            contentAlignment = Alignment.Center,
+        ) { Text("${i + 1}", color = belt.onColor, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+@Composable
+private fun More(c: OverlayController, reading: Reading, onDone: () -> Unit) {
+    Text(statusText(reading), fontSize = 13.sp, color = muted)
+    reading.question?.let { Text("השאלה שנקראה: $it", fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("סימון אזור השאלה") { onDone(); c.pickRegion() }
+        Pill("משחק חדש") { App.session.newMatch(); onDone() }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Pill("כיבוי הבועה", c::turnOff)
+        Pill("חזרה", onDone)
+    }
+}
+
+@Composable
+private fun Typing(c: OverlayController) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(80) // The window has to become focusable first.
+        runCatching { focus.requestFocus() }
+    }
+    OutlinedTextField(
+        text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
+        placeholder = { Text("למשל: נהר באירופה") }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { c.submitTyped(text) }),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Button({ c.submitTyped(text) }) { Text("חיפוש") }
+        SmallAction("ביטול") { c.setTyping(false) }
+    }
+}

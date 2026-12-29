@@ -1,16 +1,28 @@
 # Progress
 
 - [x] Milestone 1: the bubble reads and shows the question from the browser (no answers yet)
-- [ ] Milestone 2: 10 categories end to end
-- [ ] Milestone 3: 150+ categories
-- [ ] Learning, practice mode, live Wikidata, in-app updates
-- [ ] 300+ question test set, at least 90% understood; response-time tests
+- [x] Milestone 2: categories end to end (question, category + filters, answers by rarity)
+- [x] Milestone 3: 545+ categories, about 199,000 items, built from Wikidata and Hebrew Wikipedia
+- [x] Learning (belts, accepted / rejected, export / import), practice mode, live Wikidata, in-app updates
+- [x] 386 sample questions, 385 understood; page text to answer: under 100 ms
+- [ ] Emulator check of the complete app
 
 ## Layout
 
 - `app/src/main/java/com/rareanswers/app/core`: pure Kotlin logic (text, question detection, panel placing)
+- `.../engine`: question parser, answer engine, learning, live Wikidata lookup, practice
 - `.../live`: accessibility service, screen reader, OCR, overlay
 - `.../data`, `.../ui`: settings and app screens
 - `tools/data`: Python scripts that build the answer database
 - `tools/mock`: made-up game page and the CI emulator smoke test (workflow "Emulator smoke test")
 - `signing`: the fixed signing key (committed on purpose, personal project)
+
+## Data
+
+`app/src/main/assets/answers.db` is a generated SQLite file. See `tools/data/README.md` for how to rebuild it.
+An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agree.
+
+## Known gaps
+
+- Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
+- Songs and works with only a Latin title are not in the database.

@@ -1,0 +1,398 @@
+# question ; category key (alternatives with |) ; expected filters
+# First:X Last:X Has:X No:X Len:a-b Words:n Year:FIELD:a-b Pop:min-max Size Gender:n Alive:0/1, or facet kind names; "!" = negated
+# --- the game's own style, plain categories ---
+תנו שם של צבע ; color ;
+תנו שם של מדינה ; country ;
+תנו שם של מדינה באפריקה ; country ; continent
+תנו שם של עיר בישראל שמתחילה באות ק ; city_il ; First:ק
+תנו שם של נהר באירופה ; river ; continent
+תנו שם של שחקן שזכה באוסקר ; actor|oscar_actor ; ?award
+תנו שם של עיר בירה ; capital ;
+תנו שם של בירה באירופה ; capital ; continent
+תנו שם של פרי ; fruit ;
+תנו שם של ירק ; vegetable ;
+תנו שם של חיה ; animal ;
+תנו שם של בעל חיים ; animal ;
+תנו שם של ציפור ; bird ;
+תנו שם של עוף דורס ; raptor ;
+תנו שם של דג ; fish ;
+תנו שם של חרק ; insect ;
+תנו שם של נחש ; snake ;
+תנו שם של גזע כלבים ; dog_breed ;
+תנו שם של עץ ; tree ;
+תנו שם של פרח ; flower ;
+תנו שם של תבלין ; spice ;
+תנו שם של גבינה ; cheese ;
+תנו שם של קינוח ; dessert ;
+תנו שם של קוקטייל ; cocktail ;
+תנו שם של סוג של פסטה ; pasta ;
+תנו שם של כלי נגינה ; instrument ;
+תנו שם של להקה ; band ;
+תנו שם של להקה ישראלית ; band_il ;
+תנו שם של זמר ישראלי ; singer_il ; Gender:1
+תנו שם של זמרת ישראלית ; singer_il ; Gender:2
+תנו שם של זמר או זמרת ; singer ;
+תנו שם של שחקן כדורגל ; footballer ;
+תנו שם של כדורגלן ; footballer ;
+תנו שם של קבוצת כדורגל ; football_club ;
+תנו שם של קבוצת כדורגל ישראלית ; football_club_il ;
+תנו שם של שחקן כדורסל ; basketball_player ;
+תנו שם של קבוצה ב NBA ; nba_team ;
+תנו שם של ענף ספורט ; sport ;
+תנו שם של ספר ; book ;
+תנו שם של ספר ילדים ; kids_book ;
+תנו שם של סופר ישראלי ; author_il ; Gender:1
+תנו שם של סופרת ישראלית ; author_il ; Gender:2
+תנו שם של משורר ; poet ; Gender:1
+תנו שם של משוררת ; poet ; Gender:2
+תנו שם של סרט ; film ;
+תנו שם של סרט ישראלי ; film_il ;
+תנו שם של סרט של דיסני ; disney_film ;
+תנו שם של סדרת טלוויזיה ; tv ;
+תנו שם של סדרה ישראלית ; tv_il ;
+תנו שם של במאי ; director ; Gender:1
+תנו שם של שחקנית ; actor ; Gender:2
+תנו שם של קומיקאי ; comedian ; Gender:1
+תנו שם של ספר בתנ"ך ; bible_book ;
+תנו שם של דמות בתנ"ך ; bible_person ;
+תנו שם של אישה בתנ"ך ; bible_woman ;
+תנו שם של נביא ; prophet ;
+תנו שם של חג ; holiday ;
+תנו שם של פרשת שבוע ; parasha ;
+תנו שם של מסכת בתלמוד ; tractate ;
+תנו שם של חודש עברי ; hebrew_month ;
+תנו שם של שבט משבטי ישראל ; tribe ;
+תנו שם של אחת ממכות מצרים ; plague ;
+תנו שם של יסוד כימי ; element ;
+תנו שם של כוכב לכת ; planet ;
+תנו שם של מתכת ; metal ;
+תנו שם של איבר בגוף ; organ ;
+תנו שם של עצם בגוף ; bone ;
+תנו שם של מחלה ; disease ;
+תנו שם של ויטמין ; vitamin ;
+תנו שם של מדען ; scientist ; Gender:1
+תנו שם של פילוסוף ; philosopher ; Gender:1
+תנו שם של נשיא ארצות הברית ; us_president|person ; ?office
+תנו שם של ראש ממשלת ישראל ; pm_il ;
+תנו שם של נשיא מדינת ישראל ; president_il ;
+תנו שם של רמטכ"ל ; ramatkal ;
+תנו שם של חבר כנסת ; mk ; Gender:1
+תנו שם של חברת כנסת ; mk ; Gender:2
+תנו שם של מפלגה ; party|party_il ;
+תנו שם של קיבוץ ; kibbutz ;
+תנו שם של מושב ; moshav ;
+תנו שם של נחל בישראל ; stream_il ;
+תנו שם של מותג אופנה ; fashion ;
+תנו שם של חברת תעופה ; airline ;
+תנו שם של חברת רכב ; car_brand ;
+תנו שם של דגם של מכונית ; car_model ;
+תנו שם של רשת חברתית ; social ;
+תנו שם של שפת תכנות ; prog_lang ;
+תנו שם של משחק מחשב ; video_game ;
+תנו שם של מערכת הפעלה ; os ;
+תנו שם של משחק קופסה ; board_game ;
+תנו שם של משחק קלפים ; card_game ;
+תנו שם של מקצוע ; profession ;
+תנו שם של שפה ; language ;
+תנו שם של מטבע ; currency ;
+תנו שם של דת ; religion ;
+תנו שם של צייר ; painter ; Gender:1
+תנו שם של ציירת ; painter ; Gender:2
+תנו שם של ציור מפורסם ; painting ;
+תנו שם של פריט לבוש ; clothing ;
+תנו שם של רהיט ; furniture ;
+תנו שם של כלי עבודה ; tool ;
+תנו שם של כלי תחבורה ; vehicle ;
+תנו שם של אל יווני ; greek_god ;
+תנו שם של גיבור על ; superhero ;
+תנו שם של דמות מהארי פוטר ; hp_char ;
+תנו שם של מזל ; zodiac ;
+תנו שם של דינוזאור ; dinosaur ;
+תנו שם של אוניברסיטה ; university ;
+תנו שם של אוניברסיטה בישראל ; university ; country
+תנו שם של מוזיאון ; museum ;
+תנו שם של הר געש ; volcano ;
+תנו שם של אי ; island ;
+תנו שם של אגם ; lake ;
+תנו שם של מדבר ; desert ;
+תנו שם של ים ; sea ;
+תנו שם של מלחמה ; war ;
+תנו שם של קרב ; battle ;
+תנו שם של אימפריה ; empire ;
+תנו שם של קיסר רומי ; roman_emperor ;
+תנו שם של ריקוד ; dance ;
+תנו שם של אופרה ; opera ;
+תנו שם של מלחין ; composer ; Gender:1
+תנו שם של מחזמר ; musical ;
+תנו שם של שיר ישראלי ; song_il ;
+תנו שם של בית חולים בישראל ; hospital_il ;
+תנו שם של עיתון ; newspaper ;
+תנו שם של ערוץ טלוויזיה ; tv_channel ;
+תנו שם של אמנות לחימה ; martial_art ;
+תנו שם של טניסאי ; tennis ; Gender:1
+תנו שם של טניסאית ; tennis ; Gender:2
+תנו שם של שוער כדורגל ; goalkeeper ;
+תנו שם של מאמן כדורגל ; football_manager ;
+תנו שם של אצטדיון ; stadium ;
+תנו שם של משקה אלכוהולי ; alcohol ;
+תנו שם של לחם ; bread ;
+תנו שם של מרק ; soup ;
+תנו שם של רוטב ; sauce ;
+תנו שם של אגוז ; nut ;
+תנו שם של קטנייה ; legume ;
+תנו שם של פטריה ; mushroom ;
+תנו שם של אבן חן ; gem ;
+תנו שם של פרפר ; butterfly ;
+תנו שם של כריש ; shark ;
+תנו שם של קוף ; primate ;
+תנו שם של יונק ; mammal ;
+תנו שם של זוחל ; reptile ;
+תנו שם של מכרסם ; rodent ;
+תנו שם של יונק ימי ; marine ;
+# --- place ---
+תנו שם של מדינה באסיה ; country ; continent
+תנו שם של מדינה באירופה ; country ; continent
+תנו שם של מדינה בדרום אמריקה ; country ; continent
+תנו שם של מדינה בצפון אמריקה ; country ; continent
+תנו שם של מדינה באוקיאניה ; country ; continent
+תנו שם של מדינה באמריקה הלטינית ; country ; group
+תנו שם של מדינה במזרח התיכון ; country ; group
+תנו שם של מדינה באיחוד האירופי ; country ; group
+תנו שם של מדינה סקנדינבית ; country ; group
+תנו שם של מדינה ללא מוצא לים ; country ; group
+תנו שם של מדינה דוברת ערבית ; country ; group|lang
+תנו שם של מדינה שגובלת בגרמניה ; country ; border
+תנו שם של מדינה עם גבול עם צרפת ; country ; border
+תנו שם של מדינה שמדברים בה ספרדית ; country ; lang
+תנו שם של מדינה שהשפה הרשמית שלה צרפתית ; country ; lang
+תנו שם של מדינה שהמטבע שלה הוא אירו ; country ; currency
+תנו שם של עיר בגרמניה ; city ; country
+תנו שם של עיר באיטליה ; city ; country
+תנו שם של עיר בארצות הברית ; city ; country
+תנו שם של עיר בארה"ב ; city ; country
+תנו שם של עיר ביפן ; city ; country
+תנו שם של עיר בספרד ; city ; country
+תנו שם של עיר בצרפת שמתחילה באות מ ; city ; country First:מ
+תנו שם של עיר באסיה ; city ; continent
+תנו שם של עיר בירה באפריקה ; capital ; continent
+תנו שם של עיר בירה באסיה שמתחילה בב ; capital ; continent First:ב
+תנו שם של נהר באסיה ; river ; continent
+תנו שם של נהר ברוסיה ; river ; country
+תנו שם של נהר בצרפת ; river ; country
+תנו שם של אגם באפריקה ; lake ; continent
+תנו שם של אגם באיטליה ; lake ; country
+תנו שם של הר באסיה ; mountain ; continent
+תנו שם של הר באירופה ; mountain ; continent
+תנו שם של הר בישראל ; mountain_il ;
+תנו שם של אי ביוון ; island ; country
+תנו שם של אי יווני ; island ; country
+תנו שם של אי בים התיכון ; island ; water
+תנו שם של אי באינדונזיה ; island ; country
+תנו שם של הר געש באיטליה ; volcano ; country
+תנו שם של מדינה בארצות הברית ; us_state ;
+תנו שם של מדינה בארצות הברית שמתחילה באות א ; us_state ; First:א
+תנו שם של נמל תעופה באירופה ; airport ; continent
+תנו שם של גשר בלונדון ; bridge ; region
+תנו שם של מוזיאון בישראל ; museum ; country
+תנו שם של מוזיאון בפריז ; museum ; region
+תנו שם של גורד שחקים בניו יורק ; skyscraper ; region
+תנו שם של ארמון בצרפת ; palace ; country
+תנו שם של טירה בסקוטלנד ; castle ; region|country
+תנו שם של אתר מורשת עולמית באיטליה ; heritage ; country
+תנו שם של אתר מורשת עולמית בישראל ; heritage ; country
+תנו שם של פארק לאומי באפריקה ; national_park ; continent
+תנו שם של אוניברסיטה בארצות הברית ; university ; country
+תנו שם של אוניברסיטה באנגליה ; university ; country
+תנו שם של קיבוץ בגליל ; kibbutz ; region
+תנו שם של שכונה בתל אביב ; neighborhood ; region
+תנו שם של שכונה בירושלים ; neighborhood ; region
+תנו שם של קתדרלה באיטליה ; cathedral ; country
+תנו שם של ארץ באפריקה ; country ; continent
+תנו שם של מדינות באסיה ; country ; continent
+# --- letters, length, words ---
+תנו שם של מדינה שמתחילה באות א ; country ; First:א
+תנו שם של מדינה שמתחילה בא' ; country ; First:א
+תנו שם של מדינה המתחילה באות מ ; country ; First:מ
+תנו שם של מדינה שנגמרת באות ה ; country ; Last:ה
+תנו שם של מדינה שמסתיימת באות ן ; country ; Last:נ
+תנו שם של מדינה שמסתיימת בנון ; country ; Last:נ
+תנו שם של מדינה בת 4 אותיות ; country ; Len:4-4
+תנו שם של מדינה בת ארבע אותיות ; country ; Len:4-4
+תנו שם של מדינה עם 5 אותיות ; country ; Len:5-5
+תנו שם של מדינה עם יותר מ-8 אותיות ; country ; Len:9-
+תנו שם של מדינה עם פחות מ-5 אותיות ; country ; Len:1-4
+תנו שם של מדינה שיש בשמה 3 אותיות ; country ; Len:3-3
+תנו שם של מדינה עם שתי מילים ; country ; Words:2
+תנו שם של מדינה שיש בה את האות צ ; country ; Has:צ
+תנו שם של מדינה בלי האות י ; country ; No:י
+תנו שם של עיר בישראל שמסתיימת באות ה ; city_il ; Last:ה
+תנו שם של עיר שמתחילה בל' ; city ; First:ל
+תנו שם של עיר בעולם שמתחילה באות ב ; city ; First:ב
+תנו שם של חיה שמתחילה באות ש ; animal ; First:ש
+תנו שם של בעל חיים שמתחיל באות ק ; animal ; First:ק
+תנו שם של פרי שמתחיל באות א ; fruit ; First:א
+תנו שם של פרי בן 4 אותיות ; fruit ; Len:4-4
+תנו שם של ירק שמתחיל בכ ; vegetable ; First:כ
+תנו שם של צבע שמתחיל באות כ ; color ; First:כ
+תנו שם של מקצוע שמתחיל באות נ ; profession ; First:נ
+תנו שם של שם פרטי שמתחיל באות ד ; first_name ; First:ד
+תנו שם של שם של בן ; first_name|name_he_first ; ?Gender:1 ?type
+תנו שם של שפה שמתחילה באות ס ; language ; First:ס
+תנו שם של כלי נגינה שמתחיל באות ח ; instrument ; First:ח
+תנו שם של ציפור שמתחילה באות ד ; bird ; First:ד
+תנו שם של דג שמתחיל באות ס ; fish ; First:ס
+תנו שם של מאכל שמתחיל באות פ ; dish ; First:פ
+תנו שם של מותג שמתחיל באות נ ; brand ; First:נ
+תנו שם של זמר שמתחיל באות א ; singer ; Gender:1 First:א
+תנו שם של זמרת ששמה מתחיל באות ר ; singer ; Gender:2 First:ר
+תנו שם של שחקן ששמו מתחיל ב-ט ; actor ; Gender:1 First:ט
+תנו שם של סרט בן מילה אחת ; film ; Words:1
+תנו שם של ספר עם שלוש מילים ; book ; Words:3
+תנו שם של יסוד כימי שמתחיל באות ב ; element ; First:ב
+תנו שם של מדינה באירופה שמתחילה באות ס ; country ; continent First:ס
+תנו שם של מדינה באפריקה שנגמרת באות ה ; country ; continent Last:ה
+תנו שם של מדינה באסיה בת 4 אותיות ; country ; continent Len:4-4
+תנו שם של נהר שמתחיל באות ד ; river ; First:ד
+תנו שם של עיר בירה שמתחילה באות ר ; capital ; First:ר
+תנו שם של קיבוץ שמתחיל באות ע ; kibbutz ; First:ע
+תנו שם של דמות בתנ"ך שמתחילה באות י ; bible_person ; First:י
+תנו שם של עיר שמתחילה באות ב ונגמרת באות ן ; city ; First:ב Last:נ
+# --- population, size ---
+תנו שם של מדינה עם יותר מ-100 מיליון תושבים ; country ; Pop:100000000-
+תנו שם של מדינה עם פחות ממיליון תושבים ; country ; Pop:0-1000000
+תנו שם של עיר עם יותר ממיליון תושבים ; city ; Pop:1000000-
+תנו שם של עיר בישראל עם יותר מ-100 אלף תושבים ; city_il ; Pop:100000-
+תנו שם של עיר באירופה עם מעל מיליון תושבים ; city ; continent Pop:1000000-
+תנו שם של הר בגובה מעל 5000 מטר ; mountain ; Size
+תנו שם של הר גבוה מ-8000 מטר ; mountain ; Size
+תנו שם של נהר באורך של יותר מ-1000 קילומטר ; river ; Size
+# --- years ---
+תנו שם של סרט משנות ה-80 ; film ; Year:MADE:1980-1989
+תנו שם של סרט משנות התשעים ; film ; Year:MADE:1990-1999
+תנו שם של סרט שיצא בשנת 1994 ; film ; Year:MADE:1994-1994
+תנו שם של סרט שיצא אחרי 2010 ; film ; Year:MADE:2011-
+תנו שם של שיר משנות ה-90 ; song ; Year:MADE:1990-1999
+תנו שם של להקה משנות השישים ; band ; Year:MADE:1960-1969
+תנו שם של סדרה משנות ה-2000 ; tv ; Year:MADE:2000-2009
+תנו שם של שחקן שנולד בשנות ה-60 ; actor ; Gender:1 Year:BIRTH:1960-1969
+תנו שם של זמר שנולד בשנת 1950 ; singer ; Gender:1 Year:BIRTH:1950-1950
+תנו שם של סופר מהמאה ה-19 ; author ; Gender:1 Year:ACTIVE:1801-1900
+תנו שם של מלחין מהמאה ה-18 ; composer ; Gender:1 Year:ACTIVE:1701-1800
+תנו שם של מדינה שהוקמה אחרי 1990 ; country ; Year:MADE:1991-
+תנו שם של שחקן שמת ; actor ; Gender:1 Alive:0
+תנו שם של זמר ישראלי שנפטר ; singer_il ; Gender:1 Alive:0
+תנו שם של משחק וידאו משנות ה-90 ; video_game ; Year:MADE:1990-1999
+תנו שם של מלחמה במאה ה-20 ; war ; Year:MADE:1901-2000
+תנו שם של ספר מהמאה ה-19 ; book ; Year:MADE:1801-1900
+תנו שם של אלבום משנות ה-70 ; album ; Year:MADE:1970-1979
+# --- profession, nationality, award ---
+תנו שם של שחקן אמריקאי ; actor ; Gender:1 country
+תנו שם של שחקנית אמריקאית ; actor ; Gender:2 country
+תנו שם של שחקן בריטי ; actor ; Gender:1 country
+תנו שם של שחקן ישראלי ; actor_il ; Gender:1
+תנו שם של שחקנית ישראלית ; actor_il ; Gender:2
+תנו שם של שחקנית שזכתה באוסקר ; actor|oscar_actor ; Gender:2 ?award
+תנו שם של במאי שזכה באוסקר ; director ; Gender:1 award
+תנו שם של במאי איטלקי ; director ; Gender:1 country
+תנו שם של זמרת אמריקאית ; singer ; Gender:2 country
+תנו שם של זמר צרפתי ; singer ; Gender:1 country
+תנו שם של זמרת שזכתה בגראמי ; singer ; Gender:2 award
+תנו שם של להקה בריטית ; band ; country
+תנו שם של להקה אמריקאית ; band ; country
+תנו שם של להקת רוק בריטית ; rock_band ; country
+תנו שם של סופר רוסי ; author ; Gender:1 country
+תנו שם של סופר אמריקאי ; author ; Gender:1 country
+תנו שם של סופר שזכה בפרס נובל לספרות ; author|nobel ; ?Gender:1 award
+תנו שם של משורר ישראלי ; poet ; Gender:1 country
+תנו שם של צייר הולנדי ; painter ; Gender:1 country
+תנו שם של צייר ספרדי ; painter ; Gender:1 country
+תנו שם של פילוסוף יווני ; philosopher ; Gender:1 country
+תנו שם של פילוסוף גרמני ; philosopher ; Gender:1 country
+תנו שם של מלחין גרמני ; composer ; Gender:1 country
+תנו שם של מלחין איטלקי ; composer ; Gender:1 country
+תנו שם של מדען שזכה בפרס נובל ; scientist|nobel ; ?Gender:1 ?award
+תנו שם של כדורגלן ברזילאי ; footballer ; country
+תנו שם של כדורגלן ארגנטינאי ; footballer ; country
+תנו שם של כדורגלן ששיחק בברצלונה ; footballer ; team
+תנו שם של כדורגלן ששיחק בריאל מדריד ; footballer ; team
+תנו שם של שחקן כדורגל שזכה בכדור הזהב ; footballer ; award
+תנו שם של כדורסלן אמריקאי ; basketball_player ; country
+תנו שם של שחקן כדורסל ששיחק בשיקגו בולס ; basketball_player ; team
+תנו שם של טניסאי ספרדי ; tennis ; Gender:1 country
+תנו שם של קבוצת כדורגל אנגלית ; football_club ; country
+תנו שם של קבוצת כדורגל בספרד ; football_club ; country
+תנו שם של קבוצת כדורגל גרמנית ; football_club ; country
+תנו שם של פוליטיקאי ישראלי ; politician|mk ; ?Gender:1 ?country
+תנו שם של דוגמנית ישראלית ; model ; Gender:2 country
+תנו שם של מתמטיקאי יווני ; mathematician ; Gender:1 country
+תנו שם של פסנתרן רוסי ; pianist ; Gender:1 country
+תנו שם של נשיא צרפת ; president ; country|office
+# --- works by people and genres ---
+תנו שם של סרט אימה ; film ; genre
+תנו שם של סרט קומדיה ; film ; genre
+תנו שם של סרט מדע בדיוני ; film ; genre
+תנו שם של סרט אנימציה ; animated ;
+תנו שם של סרט של סטיבן ספילברג ; film ; director
+תנו שם של סרט בבימוי קוונטין טרנטינו ; film ; director
+תנו שם של סרט עם טום הנקס ; film ; cast
+תנו שם של סרט בכיכוב לאונרדו דיקפריו ; film ; cast
+תנו שם של סרט צרפתי ; film ; country
+תנו שם של סרט שזכה באוסקר ; film|oscar_film ; ?award
+תנו שם של ספר של סטיבן קינג ; book ; author
+תנו שם של ספר מאת אגתה כריסטי ; book ; author
+תנו שם של ספר של עמוס עוז ; book ; author
+תנו שם של שיר של הביטלס ; song ; performer
+תנו שם של שיר של אריק איינשטיין ; song|song_il ; performer
+תנו שם של אלבום של פינק פלויד ; album ; performer
+תנו שם של אופרה של ורדי ; opera ; composer
+תנו שם של ציור של וינסנט ואן גוך ; painting ; creator
+תנו שם של מחזה של שייקספיר ; play|shakespeare ; ?author
+תנו שם של שחקן מהסדרה חברים ; actor ; Gender:1 work
+תנו שם של שחקן ששיחק במשחקי הכס ; actor ; Gender:1 work
+תנו שם של סדרת דרמה ; tv ; genre
+תנו שם של משחק וידאו של נינטנדו ; video_game ; maker
+תנו שם של דגם רכב של טויוטה ; car_model ; maker
+תנו שם של להקת מטאל ; band ; ?genre
+# --- colors, negation, alternatives ---
+תנו שם של מדינה שלא נמצאת באירופה ; country ; !continent
+תנו שם של עיר בירה שלא באירופה ; capital ; !continent
+תנו שם של מדינה באסיה או באפריקה ; country ; continent
+# --- spelling mistakes ---
+תנו שם של מדינה באפריקא ; country ; continent
+תנו שם של מדינא באסיה ; country ; continent
+תנו שם של עיר בגרמנייה ; city ; country
+תנו שם של שחקן כדורגאל ; footballer ;
+תנו שם של משורררת ; poet ; Gender:2
+תנו שם של פילוסף ; philosopher ; Gender:1
+תנו שם של קוקטיל ; cocktail ;
+תנו שם של אוניברסיתה ; university ;
+תנו שם של דינוזאורר ; dinosaur ;
+תנו שם של גורד שחקיים ; skyscraper ;
+תנו שם של עיר באיטלייה ; city ; country
+תנו שם של כלי נגינא ; instrument ;
+תנו שם של מתמטיקאיי ; mathematician ; Gender:1
+# --- other openings ---
+שם של מדינה באפריקה ; country ; continent
+כתבו שם של נהר ; river ;
+ציינו עיר בישראל ; city_il ;
+מדינה באפריקה ; country ; continent
+עיר בישראל שמתחילה באות ק ; city_il ; First:ק
+נהר באירופה ; river ; continent
+שחקן שזכה באוסקר ; actor|oscar_actor ; ?Gender:1 ?award
+איזו מדינה נמצאת באפריקה? ; country ; continent
+איזה פרי מתחיל באות ת? ; fruit ; First:ת
+מהי עיר בירה באירופה? ; capital ; continent
+תן שם של צבע ; color ;
+תני לי שם של זמרת ; singer ; Gender:2
+רשמו שם של חיה ; animal ;
+נקבו בשם של מדינה ; country ;
+ערים בישראל ; city_il ;
+מדינות באירופה ; country ; continent
+נהרות באפריקה ; river ; continent
+שחקנים ישראלים ; actor_il ;
+תנו שם של מישהו שזכה בפרס ישראל ; israel_prize|person ; ?award
+תנו שם של שחקן קולנוע אמריקאי ; actor ; Gender:1 country
+תנו שם של אדם שהיה נשיא ארצות הברית ; us_president|person ; ?office
+תנו שם של עיר שאירחה את האולימפיאדה ; olympic_city ;
+תנו שם של ארגון בינלאומי ; intl_org ;
+תנו שם של עיר נמל ; city ; type

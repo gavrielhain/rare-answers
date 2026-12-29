@@ -37,7 +37,7 @@ class LiveService : AccessibilityService() {
     private val trigger = Channel<Unit>(Channel.CONFLATED)
     private val reader = ScreenReader(this)
     private val ocr = OcrReader(this)
-    private val detector = QuestionDetector()
+    private val detector = QuestionDetector { App.engine.value?.parser?.coverage(it) ?: 0f }
     private var overlay: OverlayController? = null
     private var loop: Job? = null
 
@@ -47,6 +47,7 @@ class LiveService : AccessibilityService() {
     private var lastQuestionAt = 0L
     private var lastOcrAt = 0L
     private var ocrQuestion: OcrHit? = null
+    private var lastRead: String? = null
 
     private class OcrHit(val text: String, val box: Box)
 
@@ -100,6 +101,7 @@ class LiveService : AccessibilityService() {
         stop()
         listen(browser)
         LiveHub.reading.value = Reading()
+        App.session.clear()
         overlay = OverlayController(this, main, onReread = ::reread, onTurnOff = { LiveHub.bubbleOn.value = false })
             .also { if (!it.show()) { overlay = null; LiveHub.bubbleOn.value = false; return } }
         lastSeen = 0
@@ -223,13 +225,17 @@ class LiveService : AccessibilityService() {
             HebrewText.normalize(old.question) == HebrewText.normalize(question)
         // Keep showing the last question while the page shows results.
         val next = when {
+            // A question typed by hand stays until the page shows a different one.
             same -> old.copy(status = status)
+            question != null && old.source == Source.MANUAL && question == lastRead -> old
             question != null -> {
                 Log.i(TAG, "question read from $source in $millis ms") // Timing only, never the text.
+                App.session.ask(question)
                 Reading(status, question, source, millis)
             }
             else -> old.copy(status = status)
         }
+        if (question != null) lastRead = question
         if (old.status != next.status) Log.i(TAG, "status ${next.status}")
         LiveHub.reading.value = next
         overlay?.layout(important, keyboard, browserVisible = status != ReadStatus.OTHER_APP)

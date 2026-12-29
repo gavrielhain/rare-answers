@@ -5,21 +5,51 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import com.rareanswers.app.App
+import com.rareanswers.app.R
+
+private val tabs = listOf(
+    "ראשי" to R.drawable.ic_home, "תרגול" to R.drawable.ic_timer, "למידה" to R.drawable.ic_check, "הגדרות" to R.drawable.ic_tune,
+)
 
 @Composable
 fun AppRoot() {
     var agreed by remember { mutableStateOf(App.prefs.agreed) }
-    Scaffold { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) { HomeScreen() }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { i, (label, icon) ->
+                    NavigationBarItem(
+                        selected = tab == i, onClick = { tab = i }, label = { Text(label) },
+                        icon = { Icon(painterResource(icon), contentDescription = null) },
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            when (tab) {
+                0 -> HomeScreen()
+                1 -> PracticeScreen()
+                2 -> LearningScreen()
+                else -> SettingsScreen()
+            }
+        }
     }
     if (!agreed) {
         AlertDialog(
