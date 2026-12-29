@@ -30,6 +30,10 @@ class DeviceImagesTest {
         val engine = App.engine.value!!
         val recognizer = Recognizer(app)
         recognizer.prepare()
+        // The app loads the known words when it starts, long before the first picture. Wait for the same here, and say how long it took.
+        val warm = SystemClock.elapsedRealtime()
+        engine.parser.corrector.fix("חנו שס של מדינח באפריקח")
+        Log.i(TAG, "known words ready after ${SystemClock.elapsedRealtime() - warm} ms")
         val reader = PictureReader(engine.parser, recognize = recognizer::recognize)
         val rows = assets.open("game/index.txt").bufferedReader().readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split(';').map(String::trim) }
         var read = 0

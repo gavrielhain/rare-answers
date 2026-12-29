@@ -41,5 +41,6 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.
 - Questions drawn as an image: about 1 second in the middle and up to 4 seconds on the CI emulator, so the 1 second goal is only sure for page text.
+- A heading whose letters are separate boxes reaches us from Chrome as "ת נ ו ש ם", without word borders. It is read from the picture instead.
 - Very narrow, heavy letters that touch each other (the font "karantina20" in the test pictures) are mostly not read.
 - Not checked on a real phone: the real game page, Samsung Internet, Samsung's battery limits, the system installer, speed.
