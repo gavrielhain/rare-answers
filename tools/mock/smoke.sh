@@ -41,8 +41,15 @@ open() { adb shell am start -a android.intent.action.VIEW -d "'http://10.0.2.2:8
 adb shell settings put secure show_ime_with_hard_keyboard 1
 adb logcat -c
 open "period=15"; sleep 25; shot 03-chrome
-adb shell cmd statusbar add-tile $PKG/.live.BubbleTile; sleep 1
-adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 8; shot 04-bubble-on
+adb shell cmd statusbar add-tile $PKG/.live.BubbleTile; sleep 5
+# A click on a tile that is not connected yet gets lost, so check that the service really listens.
+bubble_on() { adb shell dumpsys accessibility | grep "Bound services" | grep -q TYPE_WINDOW_CONTENT_CHANGED; }
+for i in 1 2 3 4; do
+  adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 6
+  bubble_on && break
+done
+bubble_on || { echo "The bubble did not turn on"; FAILED=1; }
+shot 04-bubble-on
 sleep 9; shot 05-next-question
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
 # Open the keyboard by touching the answer box (its place on the mock page).
@@ -56,3 +63,4 @@ open "image=1&period=12"; sleep 9; shot 07-image-question; sleep 7; shot 08-imag
 adb logcat -d -s RareAnswers:* AndroidRuntime:E Tesseract:* | tee $OUT/log.txt
 adb shell dumpsys accessibility > $OUT/accessibility.txt; adb shell dumpsys window windows > $OUT/windows.txt
 ls -l $OUT
+exit ${FAILED:-0}
