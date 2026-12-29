@@ -40,6 +40,7 @@ adb shell am set-debug-app --persistent com.android.chrome
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
 open() { adb shell am start -a android.intent.action.VIEW -d "'http://10.0.2.2:8000/game.html?$1'" com.android.chrome; }
 adb shell settings put secure show_ime_with_hard_keyboard 1
+adb logcat -d -s RareAnswers:* | tee $OUT/start.txt
 adb logcat -c
 open "period=15"; sleep 25; shot 03-chrome
 adb shell cmd statusbar add-tile $PKG/.live.BubbleTile; sleep 5

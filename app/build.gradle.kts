@@ -45,7 +45,14 @@ android {
         debug {
             signingConfig = signingConfigs.getByName("fixed")
         }
+        // Android runs debuggable apps many times slower, so times are measured in a build like the released one.
+        create("measured") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
     }
+    if (providers.gradleProperty("measured").isPresent) testBuildType = "measured"
 
     androidResources {
         // Read through file descriptors, so they must stay uncompressed.

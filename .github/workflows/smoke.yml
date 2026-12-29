@@ -78,4 +78,4 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c
-            gradle connectedDebugAndroidTest --stacktrace; R=$?; adb logcat -d -s DeviceImages:* AndroidRuntime:E; exit $R
+            gradle connectedMeasuredAndroidTest -Pmeasured --stacktrace; R=$?; adb logcat -d -s DeviceImages:* AndroidRuntime:E; exit $R

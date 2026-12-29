@@ -36,7 +36,7 @@ class App : Application() {
                 _database.value = true
                 e.parser.corrector.fix("חנו שס של מדינח באפריקח") // The same for questions read from a picture.
                 _practice.value = Practice(db, e)
-                Log.i("RareAnswers", "database ready in ${System.currentTimeMillis() - start} ms")
+                Log.i("RareAnswers", "database and known words ready in ${System.currentTimeMillis() - start} ms")
                 learning.learning.collectLatest { e.learning = it }
             }.onFailure {
                 Log.e("RareAnswers", "database failed", it)
