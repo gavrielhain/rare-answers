@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Shows the imitation game screens as one drawn picture, with nothing for the accessibility service to read. -->
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#222}canvas{width:100%;display:block}</style></head>
+<body><canvas id="c" width="1080" height="2025"></canvas>
+<script>
+const p=new URLSearchParams(location.search),list=p.get('list').split(','),period=+(p.get('period')||12);
+let n=0;
+function show(){const i=new Image();i.onload=()=>document.getElementById('c').getContext('2d').drawImage(i,0,0);i.src='screens/game/'+list[n++%list.length]+'.png';}
+setInterval(show,period*1000);show();
+</script></body></html>

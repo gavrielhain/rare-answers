@@ -167,6 +167,7 @@ class LiveService : AccessibilityService() {
                     .onFailure {
                         if (it is kotlinx.coroutines.CancellationException) throw it
                         Log.w(TAG, "read failed", it)
+                        LiveHub.trace(Trace(System.currentTimeMillis(), browser, null, ocrProblem = "תקלה בקריאה: ${it.javaClass.simpleName}"))
                     }
                 delay(MIN_GAP_MS)
             }

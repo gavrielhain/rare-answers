@@ -1,0 +1,58 @@
+package com.rareanswers.app
+
+import android.graphics.BitmapFactory
+import android.os.SystemClock
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.rareanswers.app.core.Box
+import com.rareanswers.app.engine.PictureReader
+import com.rareanswers.app.engine.Understanding
+import com.rareanswers.app.live.Recognizer
+import com.rareanswers.app.live.toPicture
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The full path on a device: Android pictures, the recognition library inside the app, and the bundled database. */
+@RunWith(AndroidJUnit4::class)
+class DeviceImagesTest {
+    private val assets = InstrumentationRegistry.getInstrumentation().context.assets
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun meaning(u: Understanding) = listOf(u.category?.key, u.base, u.filters.map { it.label }.sorted(), u.unknown)
+
+    @Test
+    fun picturesToAnswers() {
+        val until = SystemClock.elapsedRealtime() + 60_000
+        while (App.engine.value == null && SystemClock.elapsedRealtime() < until) Thread.sleep(100)
+        val engine = App.engine.value!!
+        val recognizer = Recognizer(app)
+        recognizer.prepare()
+        val reader = PictureReader(engine.parser, recognizer::recognize)
+        val rows = assets.open("game/index.txt").bufferedReader().readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split(';').map(String::trim) }
+        var read = 0
+        var answered = 0
+        val times = mutableListOf<Long>()
+        for (r in rows) {
+            val p = assets.open("game/${r[0]}").use(BitmapFactory::decodeStream).toPicture()
+            val start = SystemClock.elapsedRealtime()
+            val q = reader.read(p, Box(0, 0, p.width, p.height), marked = false)
+            val set = q?.let { engine.ask(it.text) }
+            val main = set?.takeIf { it.understanding.unknown.isEmpty() }?.let { engine.pick(it, 4, emptySet()) }?.main
+            times += SystemClock.elapsedRealtime() - start
+            val right = engine.ask(r[1])
+            if (set != null && meaning(set.understanding) == meaning(right.understanding)) read++ else Log.i(TAG, "${r[0]}: ${r[1]} -> ${q?.text}")
+            if (main != null && right.all.any { it.id == main.id }) answered++
+        }
+        recognizer.close()
+        times.sort()
+        Log.i(TAG, "RESULT pictures=${rows.size} understood=$read answered=$answered median=${times[times.size / 2]}ms worst=${times.last()}ms")
+        assertTrue("understood $read of ${rows.size}", read * 100 >= rows.size * 90)
+        assertTrue("answered $answered of ${rows.size}", answered * 100 >= rows.size * 90)
+    }
+
+    private companion object {
+        const val TAG = "DeviceImages"
+    }
+}

@@ -219,7 +219,8 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
             )
             if (!small) Text(
                 listOfNotNull(
-                    if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null, belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
+                    if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null,
+                    st.missingLevel?.let { "אין תשובה ברמה ${belts[it - 1].name}, זו הקרובה: ${belt.rarity}" } ?: belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
                     if (main.live) "מהאינטרנט" else null,
                     st.understanding?.unknown?.takeIf { it.isNotEmpty() }?.let { "לא נבדק: ${it.joinToString(" ")}" },
                 ).joinToString(" · "),

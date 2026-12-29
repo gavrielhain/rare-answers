@@ -6,6 +6,7 @@ APK=$1
 PKG=com.rareanswers.app
 OUT=shots; mkdir -p $OUT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+ln -sfn ../../app/src/test/resources/screens tools/mock/screens
 python3 -m http.server 8000 --directory tools/mock >/dev/null 2>&1 &
 adb root; sleep 3; adb wait-for-device
 # The slow CI machine makes system apps time out; their error dialogs would cover the browser.
@@ -60,6 +61,10 @@ sleep 4; shot 06-keyboard; sleep 8; shot 06b-keyboard-later
 adb shell input text "ga"; sleep 3; shot 06c-typing
 adb shell input keyevent 4; sleep 1
 open "image=1&period=12"; sleep 9; shot 07-image-question; sleep 7; shot 08-image-next; sleep 5; shot 09-image-later
+open "split=1&period=15"; sleep 9; shot 10-letters; sleep 8; shot 11-letters-typing; sleep 4; shot 12-letters-next
+pixels() { adb shell am start -a android.intent.action.VIEW -d "'http://10.0.2.2:8000/pixels.html?$1'" com.android.chrome; }
+pixels "period=11&list=09-handjet,06-secular18,16-rubik12,02-rubikpixels"
+sleep 9; shot 13-pixels; sleep 11; shot 14-pixels; sleep 11; shot 15-pixels; sleep 11; shot 16-pixels
 adb logcat -d -s RareAnswers:* AndroidRuntime:E Tesseract:* | tee $OUT/log.txt
 adb shell dumpsys accessibility > $OUT/accessibility.txt; adb shell dumpsys window windows > $OUT/windows.txt
 ls -l $OUT

@@ -328,7 +328,23 @@ class Parser(private val sql: Sql) {
         return out.distinct()
     }
 
+    /** The closest categories. Never empty: when nothing is similar, the most common kinds of questions. */
     private fun suggest(tokens: List<String>, current: Category?): List<Category> {
+        val close = similar(tokens, current)
+        if (close.size >= 3) return close
+        // Badly read words: compare whole words by letters that look alike.
+        val words = tokens.filter { it.length >= 3 && it !in stopWords }
+        val far = names.asSequence().filter { it.tokens.size == 1 && it.category != current && it.category !in close }.mapNotNull { n ->
+            val limit = n.norm.length * 0.45f
+            val d = words.minOfOrNull { Corrector.distance(it, n.norm, limit) } ?: return@mapNotNull null
+            if (d <= limit) n.category to d / n.norm.length else null
+        }.sortedBy { it.second }.map { it.first }.distinct().take(3 - close.size).toList()
+        return (close + far + common.filter { it != current }).distinct().take(3)
+    }
+
+    private val common: List<Category> by lazy { commonKeys.mapNotNull { k -> categories.firstOrNull { it.key == k } } }
+
+    private fun similar(tokens: List<String>, current: Category?): List<Category> {
         val words = tokens.flatMap { variants(it) }.filter { it.length >= 3 && it !in stopWords }
         if (words.isEmpty()) return emptyList()
         val score = HashMap<Category, Float>()
@@ -347,6 +363,7 @@ class Parser(private val sql: Sql) {
 
     private companion object {
         const val BIG_FACET = 12000
+        val commonKeys = listOf("country", "city", "film")
         val prefixes = listOf("ב", "ה", "מ", "ל", "ש", "ו", "כ", "שב", "מה", "שה", "וה", "בה", "לה", "שמ", "של")
         val placeKinds = listOf(Kind.COUNTRY, Kind.CONTINENT, Kind.GROUP, Kind.REGION, Kind.WATER, Kind.WORK, Kind.TEAM, Kind.LEAGUE)
         val general = listOf(

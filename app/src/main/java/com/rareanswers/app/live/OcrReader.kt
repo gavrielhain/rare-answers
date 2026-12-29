@@ -98,8 +98,14 @@ class OcrReader(
     private val recognizer = Recognizer(service)
     private var lastPrint: IntArray? = null
 
-    /** The place of the last question: nothing is read again until its picture changes. */
-    private var watched: Pair<Box, IntArray>? = null
+    /**
+     * The place of the last question: nothing is read again until its picture changes.
+     * [around] is a little larger, for text that is still being typed out; it is ignored when something else moves there.
+     */
+    private class Watch(val box: Box, val print: IntArray, val around: Box, val aroundPrint: IntArray, val noisy: Boolean)
+
+    private var watched: Watch? = null
+    private var restless: String? = null
     private var lastBox: Box? = null
 
     /** The picture of the browser window alone came out empty, so the whole screen is taken instead. */
@@ -116,11 +122,12 @@ class OcrReader(
             delay(SHOT_GAP_MS)
             shot = screenshot(windowId, force) as? Shot.Ok ?: return Result.Failed("הצילום ריק", false)
         }
-        watched?.let { (box, old) ->
-            if (same(print(shot, box), old)) { if (!force) return Result.Unchanged } else watched = null
+        watched?.let { w ->
+            val still = same(print(shot, w.box), w.print) && (w.noisy || same(print(shot, w.around), w.aroundPrint))
+            if (still) { if (!force) return Result.Unchanged } else watched = null
         }
         val now = print(shot, area)
-        if (!force && lastPrint?.let { same(it, now) } == true) return Result.Unchanged
+        if (!force && lastPrint?.let { same(it, now, PAGE_CELLS) } == true) return Result.Unchanged
         lastPrint = now
         if (watched == null) onChanged()
 
@@ -140,15 +147,20 @@ class OcrReader(
         // A question that is still being typed out grows sideways and down, so a little more than its box is compared.
         val around = Box(area.left, maxOf(area.top, box.top - 8), area.right, minOf(area.bottom, answerTop ?: area.bottom, box.bottom + box.height.coerceAtMost(160)))
             .takeIf { it.height > 8 } ?: box
-        val first = print(shot, around)
+        val first = print(shot, box)
+        val firstAround = print(shot, around)
         delay((SHOT_GAP_MS - (SystemClock.uptimeMillis() - takenAt)).coerceAtLeast(0))
         val again = screenshot(windowId, false) as? Shot.Ok
-        if (again != null && !same(print(again, around), first)) {
+        val moving = again != null && !same(print(again, around), firstAround)
+        if (again != null && (!same(print(again, box), first) || moving && restless != q.text)) {
             // Changed while it was being read: the next look will read it again.
             lastPrint = null
+            restless = q.text
             return Result.Read(null, moved, "הטקסט עוד השתנה")
         }
-        watched = around to first
+        restless = null
+        // The same words twice while something moves next to them: a timer or an animation, not new words.
+        watched = Watch(box, first, around, firstAround, noisy = moving)
         lastBox = box
         return Result.Read(q.copy(box = box), moved, note)
     }
@@ -186,7 +198,7 @@ class OcrReader(
     }
 
     /** A blinking cursor or a small animation is not a new question; new text changes many cells. */
-    private fun same(a: IntArray, b: IntArray) = a.indices.count { abs(a[it] - b[it]) > 24 } <= a.size / 150
+    private fun same(a: IntArray, b: IntArray, cells: Int = TEXT_CELLS) = a.indices.count { abs(a[it] - b[it]) > 24 } <= cells
 
     private fun blank(s: Shot.Ok, area: Box): Boolean {
         val p = print(s, area)
@@ -270,6 +282,10 @@ class OcrReader(
         const val TOO_SOON = "מוקדם מדי"
         const val PRINT_W = 90
         const val PRINT_H = 60
+
+        /** How many cells may change by accident: next to the question, and on the whole page. */
+        const val TEXT_CELLS = 12
+        const val PAGE_CELLS = 5
 
         /** The system allows about three screenshots a second. */
         const val SHOT_GAP_MS = 350L

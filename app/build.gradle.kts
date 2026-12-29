@@ -21,6 +21,7 @@ android {
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = run
         versionName = "1.0.$run"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // arm64 for phones, x86_64 for the CI emulator.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -61,6 +62,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The same pictures are read by the tests on the computer and on the phone.
+    sourceSets.getByName("androidTest").assets.directories.add("src/test/resources/screens")
+
     lint {
         checkReleaseBuilds = false
     }
@@ -83,6 +87,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.tesseract)
 
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.ext)
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
     testImplementation(libs.json)

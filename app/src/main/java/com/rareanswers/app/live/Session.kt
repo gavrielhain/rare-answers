@@ -30,6 +30,8 @@ data class PanelState(
     val exhausted: Boolean = false,
     val mark: Mark? = null,
     val usedCount: Int = 0,
+    /** The chosen level when it has no answer and the nearest level is shown instead. */
+    val missingLevel: Int? = null,
 )
 
 /** An answer offered earlier in this match, so that it can be marked later. Memory only. */
@@ -115,6 +117,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
         _state.value = _state.value.copy(
             understanding = s.understanding, main = pick?.main, others = pick?.others.orEmpty(), total = s.all.size,
             searching = false, exhausted = pick == null && s.all.isNotEmpty() && !guess, mark = null,
+            missingLevel = level.takeIf { pick != null && pick.main.level != it },
         )
     }
 
@@ -148,7 +151,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
         val s = set ?: return
         val pick = engine?.pick(s, answer.level, used + answer.id)
         val others = listOfNotNull(pick?.main).plus(pick?.others.orEmpty()).distinctBy { it.id }.take(3).sortedBy { it.rank }
-        _state.value = _state.value.copy(main = answer, others = others, mark = null)
+        _state.value = _state.value.copy(main = answer, others = others, mark = null, missingLevel = null)
     }
 
     fun mark(accepted: Boolean, belt: Int?) {

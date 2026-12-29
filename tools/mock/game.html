@@ -25,7 +25,11 @@ function show(){
   document.getElementById('r').textContent=n+1;
   if(asImage){const c=document.getElementById('c'),x=c.getContext('2d');c.hidden=false;x.fillStyle='#fff';x.fillRect(0,0,800,160);
     x.fillStyle='#123';x.font='bold 40px sans-serif';x.textAlign='center';x.direction='rtl';x.fillText(q,400,95);}
-  else document.getElementById('q').textContent=q;
+  else if(location.search.includes('split=1')){
+    // Typed out letter by letter, every letter in its own element, and the whole page listens for taps.
+    const h=document.getElementById('q');h.textContent='';document.body.onclick=()=>{};document.getElementById('a').focus({preventScroll:true});
+    [...q].forEach((ch,i)=>setTimeout(()=>{const s=document.createElement('span');s.style.display='inline-block';s.innerHTML=ch===' '?'&nbsp;':ch;h.appendChild(s);},i*50));
+  } else document.getElementById('q').textContent=q;
   document.title='mock '+n;
 }
 setInterval(()=>{left--;if(left<=0){left=period;n++;show();}document.getElementById('t').textContent=left;},1000);show();

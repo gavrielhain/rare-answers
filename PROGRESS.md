@@ -12,7 +12,8 @@
   - [x] Check screen with a report to copy, bubble state always visible, smooth dragging, comes back after the system closed the app
   - [x] Reading: all windows and nodes, pixel-art text recognition, area marking, stability, tap to fix
         (56 imitation pictures: 94% to the right answer; 56 more in unseen letter styles: 87%)
-  - [ ] Answers: database checked in the build, closest level, closest categories
+  - [x] Answers: database checked in the build, closest level said plainly, closest categories always offered
+        (all 549 categories answer; 542 tested with a level and a first letter; 180 of the 200 largest with a place)
   - [ ] Bug review and full path tests on images
   - [ ] Test cases from the user's own screenshots (the files did not arrive with the message)
 
