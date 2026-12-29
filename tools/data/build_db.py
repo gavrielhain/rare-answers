@@ -241,7 +241,7 @@ BIG_RANKS = set("Q37517 Q36602 Q38348 Q36732 Q5867959 Q2889003 Q713623 Q5867051 
 FILMS = {"Q11424", "Q5398426", "Q7725634", "Q571", "Q482994", "Q7366"}  # film, series, book, album, song
 
 
-def select(d, rule, report, group=None):
+def select(d, rule, report, group=None, names=()):
     P31, P279 = d.p("P31"), d.p("P279")
     strong, weak, fixed, shown = set(), set(), set(), {}
     if "inst" in rule:
@@ -331,6 +331,13 @@ def select(d, rule, report, group=None):
         out = {q for q in out if d.items[q][1] >= rule["minviews"]}
     out = {q for q in out if not re.match("^(רשימת|רשימה|תולדות|היסטוריה של) ", d.items[q][0])}
     out -= {d.find(t)[1] for t in rule.get("drop", "").split("|") if t}
+    # "עופות דורסים" is not a bird of prey: no category name or Wikipedia category is an answer to itself.
+    own = {normalize(t) for t in names} | {normalize(t.split("*")[0]) for t in rule.get("cats", "").split("|")
+                                                if re.search("(ים|ות|[ ].*)$", t.split("*")[0])} - {""}
+    itself = {q for q in out if normalize(PAREN.sub("", d.items[q][0])) in own}
+    if itself:
+        print("ITSELF", names[0], " | ".join(d.items[q][0] for q in itself))
+    out -= itself
     for t in "|".join(x for x in (rule.get("titles"), HAND.get(rule.get("hand", ""))) if x).split("|"):
         if t:
             name, q = d.find(t)
@@ -459,7 +466,7 @@ def main():
             ids = set(people[c["key"]])
             strong, shown = ids, {}
         else:
-            ids, strong, shown = select(d, c["rule"], notes, c["group"])
+            ids, strong, shown = select(d, c["rule"], notes, c["group"], c["names"])
         names = {}
         for q in ids:
             n = shown.get(q) or hebrew_name(d, q)

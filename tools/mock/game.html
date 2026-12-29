@@ -24,7 +24,7 @@ function show(){
   const q=qs[n%qs.length];
   document.getElementById('r').textContent=n+1;
   if(asImage){const c=document.getElementById('c'),x=c.getContext('2d');c.hidden=false;x.fillStyle='#fff';x.fillRect(0,0,800,160);
-    x.fillStyle='#123';x.font='bold 52px sans-serif';x.textAlign='center';x.direction='rtl';x.fillText(q,400,95);}
+    x.fillStyle='#123';x.font='bold 40px sans-serif';x.textAlign='center';x.direction='rtl';x.fillText(q,400,95);}
   else document.getElementById('q').textContent=q;
   document.title='mock '+n;
 }

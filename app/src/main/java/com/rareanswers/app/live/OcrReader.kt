@@ -2,6 +2,7 @@ package com.rareanswers.app.live
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Build
 import android.view.Display
 import com.googlecode.tesseract.android.TessBaseAPI
@@ -28,10 +29,33 @@ class OcrReader(private val service: AccessibilityService) {
     private var api: TessBaseAPI? = null
     private var lastHash = 0
 
-    suspend fun read(windowId: Int, area: Box, force: Boolean): Result {
+    /** The place of the last question found: nothing is read again until its picture changes. */
+    private var watched: Pair<Rect, Int>? = null
+    private var lastShot: Shot.Ok? = null
+
+    fun watch(box: Box?) {
+        val shot = lastShot
+        lastShot = null
+        watched = null
+        if (box == null || shot == null) return
+        val r = Rect(box.left - shot.offsetX, box.top - shot.offsetY, box.right - shot.offsetX, box.bottom - shot.offsetY)
+        if (r.intersect(0, 0, shot.bitmap.width, shot.bitmap.height) && r.width() > 20 && r.height() > 8) {
+            watched = r to hash(shot.bitmap, r)
+        }
+    }
+
+    private fun hash(b: Bitmap, r: Rect) = hash(Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height()))
+
+    /** [onChanged] runs before the slow recognition, once it is clear that the old question is gone. */
+    suspend fun read(windowId: Int, area: Box, force: Boolean, onChanged: suspend () -> Unit): Result {
         val shot = screenshot(windowId) ?: return Result.TryLater
         if (shot is Shot.Failed) return if (shot.secure) Result.Blocked else Result.TryLater
         val full = (shot as Shot.Ok).bitmap
+        watched?.let { (r, h) ->
+            val same = r.right <= full.width && r.bottom <= full.height && hash(full, r) == h
+            if (same && !force) return Result.Unchanged
+            if (!same) watched = null
+        }
         val left = (area.left - shot.offsetX).coerceIn(0, full.width - 1)
         val top = (area.top - shot.offsetY).coerceIn(0, full.height - 1)
         val w = area.width.coerceAtMost(full.width - left)
@@ -41,6 +65,8 @@ class OcrReader(private val service: AccessibilityService) {
         val hash = hash(crop)
         if (!force && hash == lastHash) return Result.Unchanged
         lastHash = hash
+        lastShot = shot
+        if (watched == null) onChanged()
         return Result.Texts(recognize(crop, left + shot.offsetX, top + shot.offsetY))
     }
 
@@ -48,6 +74,8 @@ class OcrReader(private val service: AccessibilityService) {
         api?.recycle()
         api = null
         lastHash = 0
+        watched = null
+        lastShot = null
     }
 
     private fun recognize(bitmap: Bitmap, dx: Int, dy: Int): List<ScreenText> {
@@ -103,7 +131,7 @@ class OcrReader(private val service: AccessibilityService) {
         val executor = Executor { it.run() }
         if (Build.VERSION.SDK_INT >= 34) {
             // Captures only the browser window, so our own bubble is never in the picture.
-            val r = android.graphics.Rect()
+            val r = Rect()
             service.windows.firstOrNull { it.id == windowId }?.getBoundsInScreen(r)
             service.takeScreenshotOfWindow(windowId, executor, callback(cont, r.left, r.top))
         } else {

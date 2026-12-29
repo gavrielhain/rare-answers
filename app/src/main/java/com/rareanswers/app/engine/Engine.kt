@@ -16,12 +16,13 @@ class Engine(private val sql: Sql) {
     fun answers(u: Understanding): AnswerSet {
         if (u.category == null && u.base == null) return AnswerSet(u, emptyList())
         val key = keyOf(u)
-        val hits = select(u).filterNot { learning.rejected(key, HebrewText.normalize(it.name)) }
+        val marked = learning.knows(key)
+        val hits = select(u).let { l -> if (marked) l.filterNot { learning.rejected(key, HebrewText.normalize(it.name)) } else l }
         // Very obscure items must not push well-known ones towards "common", so levels are set by the solid ones.
         val solid = hits.count { it.views >= MEDIUM_VIEWS }.let { if (it >= 7) it else hits.size }
         val shift = learning.shift(key)
         val all = hits.mapIndexed { rank, h ->
-            val norm = HebrewText.normalize(h.name)
+            val norm = if (marked) HebrewText.normalize(h.name) else ""
             val level = learning.belt(key, norm) ?: (level(rank, solid) + shift).roundToInt().coerceIn(1, 7)
             val confidence = when {
                 u.unknown.isNotEmpty() -> Confidence.LOW
@@ -49,6 +50,13 @@ class Engine(private val sql: Sql) {
             "SELECT i.id, i.name, i.views, 1 FROM item i WHERE 1"
         }
         fun facet(f: Filter.Facet) {
+            if (u.category != null && u.category.size <= SMALL_CATEGORY) {
+                // Checks each member instead of listing every item of, say, "Asia".
+                where.append(if (f.negate) " AND NOT (" else " AND (")
+                where.append(f.values.joinToString(" OR ") { "EXISTS (SELECT 1 FROM facet WHERE kind = ${it.first} AND value = ${it.second} AND item = m.item)" })
+                where.append(")")
+                return
+            }
             where.append(if (f.negate) " AND i.id NOT IN (" else " AND i.id IN (")
             where.append(f.values.joinToString(" UNION ALL ") { "SELECT item FROM facet WHERE kind = ${it.first} AND value = ${it.second}" })
             where.append(")")
@@ -119,6 +127,9 @@ class Engine(private val sql: Sql) {
     data class Pick(val main: Answer, val others: List<Answer>)
 
     companion object {
+        /** Up to this size it is faster to look at each item than to list everything a filter allows. */
+        const val SMALL_CATEGORY = 3000
+
         /** Views per year. Below LOW nobody can be sure that the game knows the item. */
         const val LOW_VIEWS = 150
         const val MEDIUM_VIEWS = 600

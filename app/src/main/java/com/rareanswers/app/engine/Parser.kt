@@ -48,7 +48,8 @@ class Parser(private val sql: Sql) {
         text = PatternFilters.extract(text, filters, years)
 
         val tokens = text.trim().split(' ').filter { it.isNotEmpty() }.toMutableList()
-        val hit = findCategory(tokens, fuzzy = false) ?: findCategory(tokens, fuzzy = true)
+        val exact = findCategory(tokens, fuzzy = false)
+        val hit = exact ?: findCategory(tokens, fuzzy = true)
         var category = hit?.name?.category
         var gender = hit?.name?.gender
         var base: Filter.Facet? = null
@@ -86,6 +87,14 @@ class Parser(private val sql: Sql) {
 
         val unknown = mutableListOf<String>()
         if (category != null || base != null) findFacets(rest, category, base, filters, unknown) else unknown += rest
+
+        // "חומר גלם" is not "חומש": one word that only looks similar needs the rest to be clear.
+        if (exact == null && hit?.count == 1 && unknown.isNotEmpty()) {
+            return Understanding(
+                question = question, category = null, base = null, filters = emptyList(), unknown = tokens, coverage = 0f,
+                suggestions = (listOfNotNull(category) + suggest(tokens, category)).take(3),
+            )
+        }
 
         // "בירה" is a capital and a drink: offer the other meaning as a button.
         val twins = hit?.let { h -> byNorm[h.name.norm].orEmpty().map { it.category }.filter { it != category }.distinct() }.orEmpty()
@@ -201,8 +210,13 @@ class Parser(private val sql: Sql) {
 
     private fun countIn(f: Pair<Int, Int>, category: Category?): Int =
         if (category == null) count(f) else sql.query(
-            "SELECT COUNT(*) FROM (SELECT 1 FROM facet f JOIN member m ON m.item = f.item AND m.cat = ? WHERE f.kind = ? AND f.value = ? LIMIT 300)",
-            listOf(category.id, f.first, f.second),
+            // Walks the shorter list: a facet such as "Asia" has tens of thousands of items.
+            if (category.size <= SMALL) {
+                "SELECT COUNT(*) FROM (SELECT 1 FROM member m CROSS JOIN facet f ON f.kind = ? AND f.value = ? AND f.item = m.item WHERE m.cat = ? LIMIT 300)"
+            } else {
+                "SELECT COUNT(*) FROM (SELECT 1 FROM facet f CROSS JOIN member m WHERE f.kind = ? AND f.value = ? AND m.cat = ? AND m.item = f.item LIMIT 300)"
+            },
+            listOf(f.first, f.second, category.id),
         ) { it.int(0) }.first()
 
     private fun findFacets(
@@ -312,6 +326,7 @@ class Parser(private val sql: Sql) {
     }
 
     private companion object {
+        const val SMALL = Engine.SMALL_CATEGORY
         val prefixes = listOf("ב", "ה", "מ", "ל", "ש", "ו", "כ", "שב", "מה", "שה", "וה", "בה", "לה", "שמ", "של")
         val placeKinds = listOf(Kind.COUNTRY, Kind.CONTINENT, Kind.GROUP, Kind.REGION, Kind.WATER, Kind.WORK, Kind.TEAM, Kind.LEAGUE)
         val general = listOf(

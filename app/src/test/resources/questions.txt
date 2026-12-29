@@ -402,3 +402,4 @@
 תנו שם של שמורת טבע בגולן ; nature_reserve ; group|region
 תנו שם של עיר בדרום הארץ ; city|city_il ; group|region
 תנו שם של בירה ; capital ;
+תנו שם של זן כלבים ; dog_breed ;

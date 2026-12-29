@@ -13,6 +13,9 @@ class Learning(val marks: List<Mark> = emptyList()) {
     private val byCategory = measured.groupBy { it.category }
         .mapValues { (_, l) -> l.sumOf { it.belt!! - it.predicted }.toFloat() / (l.size + 3) }
 
+    private val categories = marks.mapTo(HashSet()) { it.category }
+
+    fun knows(category: String) = category in categories
     fun rejected(category: String, norm: String) = latest[category to norm]?.accepted == false
     fun accepted(category: String, norm: String) = latest[category to norm]?.accepted == true
     fun belt(category: String, norm: String): Int? = latest[category to norm]?.takeIf { it.accepted }?.belt

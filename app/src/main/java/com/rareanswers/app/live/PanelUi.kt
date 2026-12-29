@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -75,6 +76,9 @@ fun PanelUi(c: OverlayController) = AppTheme {
     val rarity by App.prefs.rarity.collectAsState()
     var more by remember { mutableStateOf(false) }
     var copied by remember(st.main) { mutableStateOf(false) }
+    // The page no longer shows the question of this answer: keep it for marking, but clearly faded.
+    val old = st.main != null && reading.status != ReadStatus.OK && reading.source != Source.MANUAL
+    val fade = Modifier.alpha(if (old) 0.45f else 1f)
     val copy: () -> Unit = { st.main?.let { c.copy(it.name); copied = true } }
 
     Surface(
@@ -88,7 +92,7 @@ fun PanelUi(c: OverlayController) = AppTheme {
             }
             when (size) {
                 PanelSize.MINI -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Main(st, reading, copied, 20, Modifier.weight(1f), copy)
+                    Main(st, reading, old, copied, 20, fade.weight(1f), copy)
                     if (st.main != null) {
                         SmallAction("העתקה", copy)
                         SmallAction("אחרת") { App.session.another() }
@@ -99,8 +103,8 @@ fun PanelUi(c: OverlayController) = AppTheme {
                 }
 
                 PanelSize.COMPACT -> {
-                    Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Main(st, reading, copied, 24, Modifier.weight(1f), copy)
+                    Row(Modifier.height(50.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Main(st, reading, old, copied, 24, fade.weight(1f), copy)
                         SmallAction("קרא שוב", c::reread)
                         SmallAction("✕", c::closePanel)
                     }
@@ -118,8 +122,8 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         More(c, reading) { more = false }
                         return@Column
                     }
-                    Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Main(st, reading, copied, 28, Modifier.weight(1f), copy)
+                    Row(Modifier.height(58.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Main(st, reading, old, copied, 28, fade.weight(1f), copy)
                     }
                     // An unclear question shows its possible meanings until one is picked.
                     if (st.main != null && st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
@@ -158,7 +162,7 @@ private fun Header(c: OverlayController, reading: Reading, st: PanelState, onMor
 
 /** The one big answer, or an honest line saying why there is none. */
 @Composable
-private fun Main(st: PanelState, reading: Reading, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit) {
+private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit) {
     val main = st.main
     if (main == null) {
         val text = when {
@@ -183,7 +187,7 @@ private fun Main(st: PanelState, reading: Reading, copied: Boolean, size: Int, m
             )
             Text(
                 listOfNotNull(
-                    if (copied) "הועתק" else null, belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
+                    if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null, belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
                     if (main.live) "מהאינטרנט" else null,
                     st.understanding?.unknown?.takeIf { it.isNotEmpty() }?.let { "לא נבדק: ${it.joinToString(" ")}" },
                 ).joinToString(" · "),

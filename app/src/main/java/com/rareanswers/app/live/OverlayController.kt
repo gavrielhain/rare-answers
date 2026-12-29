@@ -12,7 +12,10 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -264,7 +267,11 @@ class OverlayController(
     private fun view(content: @Composable () -> Unit) = ComposeView(context).apply {
         setViewTreeLifecycleOwner(this@OverlayController)
         setViewTreeSavedStateRegistryOwner(this@OverlayController)
-        setContent(content)
+        setContent {
+            // The panel has fixed heights, so very large system fonts are limited here.
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(1.1f)), content = content)
+        }
     }
 
     private fun params(w: Int, h: Int) = WindowManager.LayoutParams(
@@ -285,8 +292,8 @@ class OverlayController(
         const val BUBBLE_DP = 52
 
         fun heightDp(size: PanelSize) = when (size) {
-            PanelSize.FULL -> 272
-            PanelSize.COMPACT -> 144
+            PanelSize.FULL -> 282
+            PanelSize.COMPACT -> 146
             PanelSize.MINI -> 60
         }
     }

@@ -174,10 +174,15 @@ class LiveService : AccessibilityService() {
         if (force || due) {
             lastOcrAt = started
             val area = region ?: defaultArea(page.webBox ?: screen, keyboard)
-            when (val r = ocr.read(page.windowId, area, force)) {
+            val result = ocr.read(page.windowId, area, force) {
+                ocrQuestion = null
+                publish(ReadStatus.NO_QUESTION, null, important, keyboard, Source.SCREENSHOT, 0)
+            }
+            when (val r = result) {
                 is OcrReader.Result.Texts -> {
                     val hit = detector.detect(r.texts, screen, region)
                     ocrQuestion = hit?.let { OcrHit(it.text, it.box) }
+                    ocr.watch(hit?.box)
                 }
                 OcrReader.Result.Blocked -> {
                     publish(ReadStatus.SCREENSHOT_BLOCKED, null, important, keyboard, Source.SCREENSHOT, 0)
