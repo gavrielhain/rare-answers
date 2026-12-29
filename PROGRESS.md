@@ -40,7 +40,7 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.
-- Questions drawn as an image: recognition alone took 0.1 seconds in the middle and 0.6 at most on the CI emulator. With the screenshot and the wait for a stable picture it is 0.6 to 2.5 seconds, so the 1 second goal is only sure for page text.
+- Questions drawn as an image: on the CI emulator, recognition alone took 0.1 to 0.3 seconds in the middle and 0.6 to 2.1 at most. The whole way, with the screenshot and the wait for a stable picture, took 0.6 to 2.5 seconds in most runs and 2 to 7 in the slowest one. The 1 second goal is only met for page text, and there not always on a slow machine.
 - A heading whose letters are separate boxes reaches us from Chrome as "ת נ ו ש ם", without word borders. It is read from the picture instead.
 - Very narrow, heavy letters that touch each other (the font "karantina20" in the test pictures) are mostly not read.
 - Not checked on a real phone: the real game page, Samsung Internet, Samsung's battery limits, the system installer, speed.
