@@ -100,4 +100,13 @@ class ImagesTest {
         println("invented questions: $wrong")
         assertEquals(emptyList<String>(), wrong)
     }
+
+    @Test
+    fun aSlowStartStillReadsTheQuestion() {
+        val dir = java.io.File("src/test/resources/screens/game")
+        val p = Cli.load(java.io.File(dir, "04-rubik16.png"))
+        // No time at all: only the guaranteed looks are left.
+        val reader = PictureReader(engine.parser, 0) { page -> Cli.recognize(page).let { (a, b) -> com.rareanswers.app.engine.Recognized(a, b) } }
+        org.junit.Assert.assertNotNull(reader.read(p, Box(0, 0, p.width, p.height), marked = false))
+    }
 }

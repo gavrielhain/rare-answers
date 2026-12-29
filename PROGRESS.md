@@ -14,7 +14,9 @@
         (56 imitation pictures: 94% to the right answer; 56 more in unseen letter styles: 87%)
   - [x] Answers: database checked in the build, closest level said plainly, closest categories always offered
         (all 549 categories answer; 542 tested with a level and a first letter; 180 of the 200 largest with a place)
-  - [ ] Bug review and full path tests on images
+  - [x] Bug review and full path tests on images
+        (time limit for reading a picture, screenshots that never come back, blank pages, pages that split text into letters;
+        with the real recognition library on the Android 16 emulator: 52 of 56 pictures to the right answer)
   - [ ] Test cases from the user's own screenshots (the files did not arrive with the message)
 
 ## Layout
@@ -38,4 +40,6 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.
-- Questions drawn as an image: reading took 0.4 to 4 seconds on the CI emulator, so the 1 second goal is only met for page text.
+- Questions drawn as an image: about 1 second in the middle and up to 4 seconds on the CI emulator, so the 1 second goal is only sure for page text.
+- Very narrow, heavy letters that touch each other (the font "karantina20" in the test pictures) are mostly not read.
+- Not checked on a real phone: the real game page, Samsung Internet, Samsung's battery limits, the system installer, speed.

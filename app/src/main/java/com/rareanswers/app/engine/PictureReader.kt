@@ -30,6 +30,7 @@ class PictureReader(
     private val recognize: (Page) -> Recognized,
 ) {
     private var deadline = Long.MAX_VALUE
+    private var tried = 0
 
     private val corrector = parser.corrector
     private val parsed = HashMap<String, Understanding>()
@@ -43,6 +44,7 @@ class PictureReader(
      */
     fun read(p: Picture, area: Box, marked: Boolean, answerTop: Int? = null, runs: MutableList<PictureRun> = mutableListOf(), last: Box? = null): PictureQuestion? {
         parsed.clear()
+        tried = 0
         deadline = System.nanoTime() + budgetMs * 1_000_000
         val blocks = PicturePrep.blocks(p, area).sortedByDescending { likely(it.box, it.lineHeight, area, answerTop) + minOf(1.5f, PicturePrep.density(p, it.box, it.lineHeight) / 2f) + if (last?.intersects(it.box) == true) 1.5f else 0f }.take(if (marked) 3 else 6)
         val places = blocks.map { grow(it.box, it.lineHeight / 3, p) }.toMutableList()
@@ -115,7 +117,9 @@ class PictureReader(
 
     private fun attempt(p: Picture, box: Box, look: Look, runs: MutableList<PictureRun>): Try? {
         val start = System.nanoTime()
-        if (start > deadline) return null
+        // A slow start must not use up the whole time: the likeliest place always gets its two looks.
+        if (start > deadline && tried >= 2) return null
+        tried++
         val page = PicturePrep.page(p, box, look) ?: return null
         val r = recognize(page)
         runs += PictureRun(look.name, box, r.text, r.confidence, (System.nanoTime() - start) / 1_000_000)
