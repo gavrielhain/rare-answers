@@ -8,6 +8,10 @@ OUT=shots; mkdir -p $OUT
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 python3 -m http.server 8000 --directory tools/mock >/dev/null 2>&1 &
 adb root; sleep 3; adb wait-for-device
+# The slow CI machine makes system apps time out; their error dialogs would cover the browser.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
+adb shell input keyevent 3; sleep 20
 adb install -r "$APK"
 adb shell am start -W -n $PKG/.MainActivity; sleep 4; shot 01-first-launch
 adb shell am force-stop $PKG
@@ -39,4 +43,5 @@ adb shell input tap $((W*55/100)) $((H*${INPUT_Y:-45}/100)); sleep 4; shot 06-ke
 adb shell input keyevent 4; sleep 1
 open "image=1&period=12"; sleep 9; shot 07-image-question; sleep 8; shot 08-image-next
 adb logcat -d -s RareAnswers:* AndroidRuntime:E Tesseract:* | tee $OUT/log.txt
+adb shell dumpsys accessibility > $OUT/accessibility.txt; adb shell dumpsys window windows > $OUT/windows.txt
 ls -l $OUT

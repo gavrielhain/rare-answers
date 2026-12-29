@@ -230,6 +230,7 @@ class LiveService : AccessibilityService() {
             }
             else -> old.copy(status = status)
         }
+        if (old.status != next.status) Log.i(TAG, "status ${next.status}")
         LiveHub.reading.value = next
         overlay?.layout(important, keyboard, browserVisible = status != ReadStatus.OTHER_APP)
     }

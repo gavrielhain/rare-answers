@@ -34,6 +34,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disk-size: 4096M
+          cores: 4
+          ram-size: 4096M
           emulator-boot-timeout: 300
           disable-animations: true
           script: bash tools/mock/smoke.sh app/build/outputs/apk/release/app-release.apk
