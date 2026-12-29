@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.rareanswers.app.core.Box
@@ -70,9 +72,18 @@ class OcrReader(private val service: AccessibilityService) {
         return Result.Texts(recognize(crop, left + shot.offsetX, top + shot.offsetY))
     }
 
+    /** Loads the recognition model ahead of time: it is slow, and the first question should not pay for it. */
+    fun prepare() {
+        val start = SystemClock.uptimeMillis()
+        engine()
+        Log.i("RareAnswers", "text recognition ready in ${SystemClock.uptimeMillis() - start} ms")
+    }
+
     fun close() {
-        api?.recycle()
-        api = null
+        synchronized(this) {
+            api?.recycle()
+            api = null
+        }
         lastHash = 0
         watched = null
         lastShot = null
@@ -98,6 +109,7 @@ class OcrReader(private val service: AccessibilityService) {
         return out
     }
 
+    @Synchronized
     private fun engine(): TessBaseAPI = api ?: run {
         val dir = File(service.filesDir, "tessdata").apply { mkdirs() }
         val model = File(dir, "heb.traineddata")

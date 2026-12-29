@@ -40,6 +40,7 @@ class LiveService : AccessibilityService() {
     private val detector = QuestionDetector { App.engine.value?.parser?.coverage(it) ?: 0f }
     private var overlay: OverlayController? = null
     private var loop: Job? = null
+    private var loader: Job? = null
 
     @Volatile
     private var forced = false
@@ -107,6 +108,10 @@ class LiveService : AccessibilityService() {
         lastSeen = 0
         lastQuestionAt = SystemClock.uptimeMillis()
         ocrQuestion = null
+        // Queued behind the close() of the previous run, then loads aside so that page reading does not wait.
+        loader = main.launch(worker) {
+            withContext(Dispatchers.IO) { runCatching(ocr::prepare).onFailure { Log.w(TAG, "text recognition failed to load", it) } }
+        }
         loop = main.launch(worker) {
             while (isActive) {
                 val byEvent = withTimeoutOrNull(POLL_MS) { trigger.receive() } != null
@@ -124,6 +129,8 @@ class LiveService : AccessibilityService() {
     private fun stop() {
         loop?.cancel()
         loop = null
+        loader?.cancel()
+        loader = null
         overlay?.hide()
         overlay = null
         listen(null)
