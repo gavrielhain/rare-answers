@@ -77,7 +77,8 @@ class QuestionDetector(
             val gap = maxOf(prev.box.left, t.box.left) - minOf(prev.box.right, t.box.right)
             val number = isNoise(t.text) && !isCut(line.text)
             if (overlap < high * 6 / 10 || gap > high * 6 / 10 || number || isNoise(prev.text) && prev === line) { out += t; continue }
-            val letters = prev.text.length == 1 && t.text.length == 1 && gap * 5 < high
+            // Letters of one word touch. A space is at least a seventh of the line, less than a fifth in some fonts.
+            val letters = prev.text.length == 1 && t.text.length == 1 && gap * 10 < high
             out[out.lastIndex] = line.copy(
                 text = line.text + (if (letters) "" else " ") + t.text, box = line.box.union(t.box), heading = line.heading || t.heading,
             )

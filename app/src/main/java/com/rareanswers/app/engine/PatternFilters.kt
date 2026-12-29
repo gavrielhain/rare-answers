@@ -51,8 +51,11 @@ internal object PatternFilters {
     private val sizeMore = Regex(" (?:(?:בגובה|באורך|שגובהו|שאורכו|שגובהה|גבוה|ארוך|בגובה של|באורך של|שגבוה|שארוך) )?(?:יותר מ|מעל|למעלה מ|לפחות|מ) ?$AMOUNT (מטרים|מטר|קילומטרים|קילומטר|קמ)(?= )")
     private val sizeLess = Regex(" (?:(?:בגובה|באורך|שגובהו|שאורכו|שגובהה|נמוך|קצר|בגובה של|באורך של) )?(?:פחות מ|מתחת ל|עד) ?$AMOUNT (מטרים|מטר|קילומטרים|קילומטר|קמ)(?= )")
 
+    /** "שמתחיל ה באות": the end of the word was cut off by a line break or by recognition. */
+    private val cutEnding = Regex(" (\\S*(?:מתחיל|פותח|נפתח|מסתיים|נגמר|מסיים)) (ה|ת|ים|ות) (?=ב?אות )")
+
     fun extract(input: String, out: MutableList<Filter>, years: MutableList<Pair<Int, Int>>): String {
-        var s = input
+        var s = cutEnding.replace(input, " $1$2 ")
         fun take(r: Regex, use: (MatchResult) -> Boolean) {
             val m = r.find(s) ?: return
             if (use(m)) s = s.removeRange(m.range)

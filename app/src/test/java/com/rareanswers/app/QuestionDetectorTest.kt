@@ -73,6 +73,20 @@ class QuestionDetectorTest {
     }
 
     @Test
+    fun keepsTheSpacesBetweenWordsOfSingleLetters() {
+        val q = "תנו שם של מדינה באפריקה"
+        // Measured in Chrome: a space of 19 pixels. Lines are 81 to 110 pixels high, depending on the font.
+        for (high in listOf(81, 95, 110)) for (space in listOf(17, 19)) {
+            var right = 963
+            val letters = q.mapNotNull { ch ->
+                if (ch == ' ') { right -= space; null } else ScreenText("$ch", Box(right - 42, 389, right, 389 + high)).also { right -= 42 }
+            }
+            val page = listOf(t("27", 200)) + letters + t("", 800, editable = true)
+            assertEquals("line $high space $space", q, detector.detect(page, screen)?.text)
+        }
+    }
+
+    @Test
     fun joinsWordsThatAreSeparatePieces() {
         val words = "תנו שם של עיר בישראל שמתחילה באות ק".split(' ')
         var right = 1000

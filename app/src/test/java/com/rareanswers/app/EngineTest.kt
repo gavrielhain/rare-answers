@@ -2,6 +2,7 @@ package com.rareanswers.app
 
 import com.rareanswers.app.core.HebrewText
 import com.rareanswers.app.data.LearningStore
+import com.rareanswers.app.engine.Filter
 import com.rareanswers.app.engine.Confidence
 import com.rareanswers.app.engine.Engine
 import com.rareanswers.app.engine.Learning
@@ -36,6 +37,13 @@ class EngineTest {
         check("כוכב לכת", listOf("מאדים", "שבתאי"), listOf("פלוטו", "הירח"))
         check("סרט של סטיבן ספילברג", listOf("פארק היורה"), listOf("טיטניק"))
         check("צבע", listOf("אדום", "טורקיז"), emptyList())
+    }
+
+    @Test
+    fun aCutWordDoesNotBecomeAnotherLetter() {
+        val u = engine.ask("תנו שם של עיר בישראל שמתחיל ה באות ק").understanding
+        assertEquals(listOf(Filter.First('ק')), u.filters.filterIsInstance<Filter.First>())
+        assertEquals(emptyList<String>(), u.unknown)
     }
 
     @Test
