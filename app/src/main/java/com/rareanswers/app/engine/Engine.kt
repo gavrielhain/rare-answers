@@ -50,7 +50,7 @@ class Engine(private val sql: Sql) {
             "SELECT i.id, i.name, i.views, 1 FROM item i WHERE 1"
         }
         fun facet(f: Filter.Facet) {
-            if (u.category != null && u.category.size <= SMALL_CATEGORY) {
+            if (u.category != null && u.category.size.toLong() * f.values.size <= f.values.sumOf { parser.facetSize(it).toLong() }) {
                 // Checks each member instead of listing every item of, say, "Asia".
                 where.append(if (f.negate) " AND NOT (" else " AND (")
                 where.append(f.values.joinToString(" OR ") { "EXISTS (SELECT 1 FROM facet WHERE kind = ${it.first} AND value = ${it.second} AND item = m.item)" })
@@ -127,9 +127,6 @@ class Engine(private val sql: Sql) {
     data class Pick(val main: Answer, val others: List<Answer>)
 
     companion object {
-        /** Up to this size it is faster to look at each item than to list everything a filter allows. */
-        const val SMALL_CATEGORY = 3000
-
         /** Views per year. Below LOW nobody can be sure that the game knows the item. */
         const val LOW_VIEWS = 150
         const val MEDIUM_VIEWS = 600

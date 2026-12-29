@@ -2,6 +2,7 @@ package com.rareanswers.app.engine
 
 import com.rareanswers.app.core.HebrewText
 import com.rareanswers.app.core.QuestionDetector
+import java.util.concurrent.ConcurrentHashMap
 
 /** Turns a Hebrew question into a category plus filters. */
 class Parser(private val sql: Sql) {
@@ -20,13 +21,12 @@ class Parser(private val sql: Sql) {
     private val bySound: Map<String, List<Name>> = names.groupBy { n -> n.tokens.joinToString(" ", transform = ::sound) }
     private val maxNameTokens = names.maxOf { it.tokens.size }
 
-    /** Small sets of facet names, kept in memory to forgive typing mistakes. */
-    private val fuzzyFacets: List<Triple<String, Int, Int>> by lazy {
+    /** Small sets of facet names, kept in memory to forgive typing mistakes. Read at start, never in the middle of a question. */
+    private val fuzzyFacets: List<Triple<String, Int, Int>> =
         sql.query(
             "SELECT norm, kind, value FROM facet_name WHERE kind IN (${Kind.COUNTRY}, ${Kind.CONTINENT}, ${Kind.GROUP}, " +
                 "${Kind.LANG}, ${Kind.COLOR}) AND length(norm) >= 4",
         ) { Triple(it.string(0), it.int(1), it.int(2)) }
-    }
 
     /** 0..1: how sure we are that the text is a question about a known category. Used by the detector. */
     fun coverage(text: String): Float {
@@ -208,10 +208,17 @@ class Parser(private val sql: Sql) {
     private fun count(f: Pair<Int, Int>) =
         sql.query("SELECT COUNT(*) FROM (SELECT 1 FROM facet WHERE kind = ? AND value = ? LIMIT 50)", listOf(f.first, f.second)) { it.int(0) }.first()
 
+    private val facetSizes = ConcurrentHashMap<Pair<Int, Int>, Int>()
+
+    /** How many items a facet has, up to [BIG_FACET]. Decides which list is shorter to walk. */
+    fun facetSize(f: Pair<Int, Int>): Int = facetSizes.getOrPut(f) {
+        sql.query("SELECT COUNT(*) FROM (SELECT 1 FROM facet WHERE kind = ? AND value = ? LIMIT $BIG_FACET)", listOf(f.first, f.second)) { it.int(0) }.first()
+    }
+
     private fun countIn(f: Pair<Int, Int>, category: Category?): Int =
         if (category == null) count(f) else sql.query(
             // Walks the shorter list: a facet such as "Asia" has tens of thousands of items.
-            if (category.size <= SMALL) {
+            if (category.size <= facetSize(f)) {
                 "SELECT COUNT(*) FROM (SELECT 1 FROM member m CROSS JOIN facet f ON f.kind = ? AND f.value = ? AND f.item = m.item WHERE m.cat = ? LIMIT 300)"
             } else {
                 "SELECT COUNT(*) FROM (SELECT 1 FROM facet f CROSS JOIN member m WHERE f.kind = ? AND f.value = ? AND m.cat = ? AND m.item = f.item LIMIT 300)"
@@ -326,7 +333,7 @@ class Parser(private val sql: Sql) {
     }
 
     private companion object {
-        const val SMALL = Engine.SMALL_CATEGORY
+        const val BIG_FACET = 12000
         val prefixes = listOf("ב", "ה", "מ", "ל", "ש", "ו", "כ", "שב", "מה", "שה", "וה", "בה", "לה", "שמ", "של")
         val placeKinds = listOf(Kind.COUNTRY, Kind.CONTINENT, Kind.GROUP, Kind.REGION, Kind.WATER, Kind.WORK, Kind.TEAM, Kind.LEAGUE)
         val general = listOf(
