@@ -1,6 +1,7 @@
 package com.rareanswers.app.live
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
@@ -8,162 +9,269 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Display
 import com.googlecode.tesseract.android.TessBaseAPI
+import com.rareanswers.app.App
 import com.rareanswers.app.core.Box
-import com.rareanswers.app.core.ScreenText
+import com.rareanswers.app.core.Page
+import com.rareanswers.app.core.Picture
+import com.rareanswers.app.engine.PictureQuestion
+import com.rareanswers.app.engine.PictureReader
+import com.rareanswers.app.engine.PictureRun
+import com.rareanswers.app.engine.Recognized
 import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
+import kotlin.math.abs
 
-/**
- * Fallback for questions that are drawn as an image: takes a screenshot with the accessibility
- * service and reads it on the device. The picture stays in memory and is dropped right away.
- */
-class OcrReader(private val service: AccessibilityService) {
-    sealed interface Result {
-        data class Texts(val texts: List<ScreenText>) : Result
-        data object Unchanged : Result
-        data object Blocked : Result
-        data object TryLater : Result
-    }
-
+/** Hebrew text recognition on the device. */
+class Recognizer(private val context: Context) {
     private var api: TessBaseAPI? = null
-    private var lastHash = 0
 
-    /** The place of the last question found: nothing is read again until its picture changes. */
-    private var watched: Pair<Rect, Int>? = null
-    private var lastShot: Shot.Ok? = null
-
-    fun watch(box: Box?) {
-        val shot = lastShot
-        lastShot = null
-        watched = null
-        if (box == null || shot == null) return
-        val r = Rect(box.left - shot.offsetX, box.top - shot.offsetY, box.right - shot.offsetX, box.bottom - shot.offsetY)
-        if (r.intersect(0, 0, shot.bitmap.width, shot.bitmap.height) && r.width() > 20 && r.height() > 8) {
-            watched = r to hash(shot.bitmap, r)
-        }
+    @Synchronized
+    fun recognize(p: Page): Recognized {
+        val tess = engine()
+        tess.pageSegMode = if (p.singleLetter) TessBaseAPI.PageSegMode.PSM_SINGLE_CHAR else TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
+        tess.setImage(p.gray, p.width, p.height, 1, p.width)
+        // The library's own call for text is not used for structure: plain lines are enough.
+        val text = tess.utF8Text.orEmpty().trim()
+        val confidence = tess.meanConfidence()
+        tess.clear()
+        return Recognized(text, confidence)
     }
 
-    private fun hash(b: Bitmap, r: Rect) = hash(Bitmap.createBitmap(b, r.left, r.top, r.width(), r.height()))
-
-    /** [onChanged] runs before the slow recognition, once it is clear that the old question is gone. */
-    suspend fun read(windowId: Int, area: Box, force: Boolean, onChanged: suspend () -> Unit): Result {
-        val shot = screenshot(windowId) ?: return Result.TryLater
-        if (shot is Shot.Failed) return if (shot.secure) Result.Blocked else Result.TryLater
-        val full = (shot as Shot.Ok).bitmap
-        watched?.let { (r, h) ->
-            val same = r.right <= full.width && r.bottom <= full.height && hash(full, r) == h
-            if (same && !force) return Result.Unchanged
-            if (!same) watched = null
-        }
-        val left = (area.left - shot.offsetX).coerceIn(0, full.width - 1)
-        val top = (area.top - shot.offsetY).coerceIn(0, full.height - 1)
-        val w = area.width.coerceAtMost(full.width - left)
-        val h = area.height.coerceAtMost(full.height - top)
-        if (w < 20 || h < 20) return Result.TryLater
-        val crop = Bitmap.createBitmap(full, left, top, w, h)
-        val hash = hash(crop)
-        if (!force && hash == lastHash) return Result.Unchanged
-        lastHash = hash
-        lastShot = shot
-        if (watched == null) onChanged()
-        return Result.Texts(recognize(crop, left + shot.offsetX, top + shot.offsetY))
-    }
-
-    /** Loads the recognition model ahead of time: it is slow, and the first question should not pay for it. */
+    /** Loads the model ahead of time: it is slow, and the first question should not pay for it. */
+    @Synchronized
     fun prepare() {
         val start = SystemClock.uptimeMillis()
         engine()
         Log.i("RareAnswers", "text recognition ready in ${SystemClock.uptimeMillis() - start} ms")
     }
 
-    fun close() {
-        synchronized(this) {
-            api?.recycle()
-            api = null
-        }
-        lastHash = 0
-        watched = null
-        lastShot = null
-    }
-
-    private fun recognize(bitmap: Bitmap, dx: Int, dy: Int): List<ScreenText> {
-        val tess = engine()
-        tess.setImage(bitmap)
-        tess.utF8Text // Runs recognition.
-        val out = mutableListOf<ScreenText>()
-        val it = tess.resultIterator ?: return out
-        val level = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
-        it.begin()
-        do {
-            val text = it.getUTF8Text(level)?.trim().orEmpty()
-            if (text.isNotEmpty() && it.confidence(level) > 35f) {
-                val r = it.getBoundingRect(level)
-                out += ScreenText(text, Box(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy))
-            }
-        } while (it.next(level))
-        it.delete()
-        tess.clear()
-        return out
-    }
-
     @Synchronized
+    fun close() {
+        api?.recycle()
+        api = null
+    }
+
     private fun engine(): TessBaseAPI = api ?: run {
-        val dir = File(service.filesDir, "tessdata").apply { mkdirs() }
+        val dir = File(context.filesDir, "tessdata").apply { mkdirs() }
         val model = File(dir, "heb.traineddata")
-        val size = service.assets.openFd("tessdata/heb.traineddata").use { it.length }
+        val size = context.assets.openFd("tessdata/heb.traineddata").use { it.length }
         if (model.length() != size) {
-            service.assets.open("tessdata/heb.traineddata").use { i -> model.outputStream().use { i.copyTo(it) } }
+            context.assets.open("tessdata/heb.traineddata").use { i -> model.outputStream().use { i.copyTo(it) } }
         }
         TessBaseAPI().also {
-            check(it.init(service.filesDir.absolutePath, "heb", TessBaseAPI.OEM_LSTM_ONLY)) { "tesseract init failed" }
-            it.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+            check(it.init(context.filesDir.absolutePath, "heb", TessBaseAPI.OEM_LSTM_ONLY)) { "tesseract init failed" }
+            it.setVariable("user_defined_dpi", "300")
             api = it
         }
     }
+}
 
-    /** Coarse picture fingerprint: recognition runs only when the area really changed. */
-    private fun hash(b: Bitmap): Int {
-        val small = Bitmap.createScaledBitmap(b, 64, 48, true)
-        val px = IntArray(64 * 48)
-        small.getPixels(px, 0, 64, 0, 0, 64, 48)
-        var h = 17
-        for (p in px) h = h * 31 + (((p shr 16) and 0xE0) + ((p shr 8) and 0xE0) + (p and 0xE0))
-        return h
+fun Bitmap.toPicture(): Picture {
+    val px = IntArray(width * height)
+    getPixels(px, 0, width, 0, 0, width, height)
+    return Picture(width, height, px)
+}
+
+/**
+ * Fallback for questions that are drawn as an image: takes a screenshot with the accessibility
+ * service and reads it on the device. The picture stays in memory and is dropped right away.
+ *
+ * @param ownWindows where our own bubble and panel are, to cover them in a picture of the whole screen.
+ * @param hideOwn hides and shows our own windows.
+ */
+class OcrReader(
+    private val service: AccessibilityService,
+    private val ownWindows: suspend () -> List<Box>,
+    private val hideOwn: suspend (Boolean) -> Unit,
+) {
+    sealed interface Result {
+        /** [question] is null when the picture holds no question. */
+        data class Read(val question: PictureQuestion?, val runs: List<PictureRun>, val note: String?) : Result
+        data object Unchanged : Result
+        data class Failed(val reason: String, val secure: Boolean) : Result
     }
+
+    private val recognizer = Recognizer(service)
+    private var lastPrint: IntArray? = null
+
+    /** The place of the last question: nothing is read again until its picture changes. */
+    private var watched: Pair<Box, IntArray>? = null
+    private var lastBox: Box? = null
+
+    /** The picture of the browser window alone came out empty, so the whole screen is taken instead. */
+    private var wholeScreen = Build.VERSION.SDK_INT < 34
+
+    /** [onChanged] runs before the slow recognition, once it is clear that the old question is gone. */
+    suspend fun read(windowId: Int, area: Box, marked: Boolean, answerTop: Int?, force: Boolean, onChanged: suspend () -> Unit): Result {
+        val parser = App.engine.value?.parser ?: return Result.Failed("המאגר עוד נטען", false)
+        var shot = screenshot(windowId, force)
+        if (shot is Shot.Failed) return Result.Failed(shot.reason, shot.secure)
+        shot as Shot.Ok
+        if (!wholeScreen && blank(shot, area)) {
+            wholeScreen = true
+            delay(SHOT_GAP_MS)
+            shot = screenshot(windowId, force) as? Shot.Ok ?: return Result.Failed("הצילום ריק", false)
+        }
+        watched?.let { (box, old) ->
+            if (same(print(shot, box), old)) { if (!force) return Result.Unchanged } else watched = null
+        }
+        val now = print(shot, area)
+        if (!force && lastPrint?.let { same(it, now) } == true) return Result.Unchanged
+        lastPrint = now
+        if (watched == null) onChanged()
+
+        val takenAt = SystemClock.uptimeMillis()
+        val inner = area.shift(-shot.dx, -shot.dy).clip(shot.picture)
+        if (inner.width < 40 || inner.height < 20) return Result.Failed("אזור הקריאה קטן מדי", false)
+        val runs = mutableListOf<PictureRun>()
+        val q = PictureReader(parser, recognizer::recognize)
+            .read(shot.picture, inner, marked, answerTop?.minus(shot.dy), runs, lastBox?.shift(-shot.dx, -shot.dy))
+        val moved = runs.map { it.copy(area = it.area.shift(shot.dx, shot.dy)) }
+        val note = if (wholeScreen) "צילום של כל המסך" else null
+        if (q == null) {
+            watched = null
+            return Result.Read(null, moved, note)
+        }
+        val box = q.box.shift(shot.dx, shot.dy)
+        // A question that is still being typed out grows sideways and down, so a little more than its box is compared.
+        val around = Box(area.left, maxOf(area.top, box.top - 8), area.right, minOf(area.bottom, answerTop ?: area.bottom, box.bottom + box.height.coerceAtMost(160)))
+            .takeIf { it.height > 8 } ?: box
+        val first = print(shot, around)
+        delay((SHOT_GAP_MS - (SystemClock.uptimeMillis() - takenAt)).coerceAtLeast(0))
+        val again = screenshot(windowId, false) as? Shot.Ok
+        if (again != null && !same(print(again, around), first)) {
+            // Changed while it was being read: the next look will read it again.
+            lastPrint = null
+            return Result.Read(null, moved, "הטקסט עוד השתנה")
+        }
+        watched = around to first
+        lastBox = box
+        return Result.Read(q.copy(box = box), moved, note)
+    }
+
+    fun prepare() = recognizer.prepare()
+
+    fun close() {
+        recognizer.close()
+        lastPrint = null
+        watched = null
+        lastBox = null
+    }
+
+    /** Average brightness of the cells of a grid: small and quick to compare. */
+    private fun print(s: Shot.Ok, area: Box): IntArray {
+        val b = area.shift(-s.dx, -s.dy).clip(s.picture)
+        val out = IntArray(PRINT_W * PRINT_H)
+        if (b.width < PRINT_W || b.height < 4) return out
+        val rows = minOf(PRINT_H, b.height)
+        for (y in 0 until rows) for (x in 0 until PRINT_W) {
+            var sum = 0
+            var n = 0
+            val y0 = b.top + y * b.height / rows
+            val x0 = b.left + x * b.width / PRINT_W
+            val y1 = maxOf(y0 + 1, b.top + (y + 1) * b.height / rows)
+            val x1 = b.left + (x + 1) * b.width / PRINT_W
+            for (yy in y0 until y1 step 2) for (xx in x0 until x1 step 2) {
+                val v = s.picture.pixels[yy * s.picture.width + xx]
+                sum += (v shr 16 and 255) + (v shr 8 and 255) + (v and 255)
+                n++
+            }
+            out[y * PRINT_W + x] = sum / maxOf(1, n) / 3
+        }
+        return out
+    }
+
+    /** A blinking cursor or a small animation is not a new question; new text changes many cells. */
+    private fun same(a: IntArray, b: IntArray) = a.indices.count { abs(a[it] - b[it]) > 24 } <= a.size / 150
+
+    private fun blank(s: Shot.Ok, area: Box): Boolean {
+        val p = print(s, area)
+        return p.max() - p.min() < 6
+    }
+
+    private fun Box.shift(x: Int, y: Int) = Box(left + x, top + y, right + x, bottom + y)
+
+    private fun Box.clip(p: Picture) =
+        Box(left.coerceIn(0, p.width), top.coerceIn(0, p.height), right.coerceIn(0, p.width), bottom.coerceIn(0, p.height))
 
     private sealed interface Shot {
-        class Ok(val bitmap: Bitmap, val offsetX: Int, val offsetY: Int) : Shot
-        class Failed(val secure: Boolean) : Shot
+        class Ok(val picture: Picture, val dx: Int, val dy: Int) : Shot
+        class Failed(val reason: String, val secure: Boolean) : Shot
     }
 
-    private suspend fun screenshot(windowId: Int): Shot? = suspendCancellableCoroutine { cont ->
-        val executor = Executor { it.run() }
-        if (Build.VERSION.SDK_INT >= 34) {
-            // Captures only the browser window, so our own bubble is never in the picture.
+    private suspend fun screenshot(windowId: Int, clean: Boolean): Shot {
+        var shot = shoot(windowId, clean)
+        if (shot is Shot.Failed && shot.reason == TOO_SOON) {
+            delay(SHOT_GAP_MS)
+            shot = shoot(windowId, clean)
+        } else if (shot is Shot.Failed && !shot.secure && !wholeScreen) {
+            wholeScreen = true
+            shot = shoot(windowId, clean)
+        }
+        return shot
+    }
+
+    private suspend fun shoot(windowId: Int, clean: Boolean): Shot {
+        if (!wholeScreen && Build.VERSION.SDK_INT >= 34) {
+            // Only the browser window, so our own bubble is never in the picture.
             val r = Rect()
             service.windows.firstOrNull { it.id == windowId }?.getBoundsInScreen(r)
-            service.takeScreenshotOfWindow(windowId, executor, callback(cont, r.left, r.top))
-        } else {
-            service.takeScreenshot(Display.DEFAULT_DISPLAY, executor, callback(cont, 0, 0))
+            return suspendCancellableCoroutine { service.takeScreenshotOfWindow(windowId, direct, callback(it, r.left, r.top)) }
+        }
+        val own = ownWindows()
+        if (clean) {
+            hideOwn(true)
+            delay(80)
+        }
+        try {
+            val shot = suspendCancellableCoroutine { service.takeScreenshot(Display.DEFAULT_DISPLAY, direct, callback(it, 0, 0)) }
+            // Our own words must not be read as the question.
+            if (!clean && shot is Shot.Ok) own.forEach { cover(shot.picture, it) }
+            return shot
+        } finally {
+            if (clean) hideOwn(false)
         }
     }
 
-    private fun callback(cont: CancellableContinuation<Shot?>, dx: Int, dy: Int) =
+    private fun cover(p: Picture, box: Box) {
+        val b = box.clip(p)
+        if (b.isEmpty) return
+        val color = p.pixels[b.top.coerceAtMost(p.height - 1) * p.width + (if (b.left > 4) b.left - 4 else b.left)]
+        for (y in b.top until b.bottom) java.util.Arrays.fill(p.pixels, y * p.width + b.left, y * p.width + b.right, color)
+    }
+
+    private fun callback(cont: CancellableContinuation<Shot>, dx: Int, dy: Int) =
         object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                val hw = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                val copy = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                val shot = runCatching {
+                    val hw = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
+                    val copy = hw?.copy(Bitmap.Config.ARGB_8888, false)
+                    hw?.recycle()
+                    copy?.let { b -> Shot.Ok(b.toPicture(), dx, dy).also { b.recycle() } }
+                }.getOrNull()
                 result.hardwareBuffer.close()
-                if (cont.isActive) cont.resume(copy?.let { Shot.Ok(it, dx, dy) })
+                if (cont.isActive) cont.resume(shot ?: Shot.Failed("הצילום לא נפתח", false))
             }
 
             override fun onFailure(errorCode: Int) {
                 val secure = Build.VERSION.SDK_INT >= 34 &&
                     errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW
-                if (cont.isActive) cont.resume(Shot.Failed(secure))
+                val reason = if (errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) TOO_SOON else "קוד $errorCode"
+                if (cont.isActive) cont.resume(Shot.Failed(reason, secure))
             }
         }
+
+    private companion object {
+        val direct = Executor { it.run() }
+        const val TOO_SOON = "מוקדם מדי"
+        const val PRINT_W = 90
+        const val PRINT_H = 60
+
+        /** The system allows about three screenshots a second. */
+        const val SHOT_GAP_MS = 350L
+    }
 }

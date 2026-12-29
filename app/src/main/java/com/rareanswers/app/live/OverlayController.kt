@@ -107,6 +107,15 @@ class OverlayController(
 
     fun screenBox(): Box = wm.maximumWindowMetrics.bounds.run { Box(left, top, right, bottom) }
 
+    /** Where our own windows are right now. */
+    fun ownBoxes(): List<Box> = listOfNotNull(bubble, panel, picker).filter { it.visibility == View.VISIBLE && it.width > 0 }.map { v ->
+        val at = IntArray(2).also(v::getLocationOnScreen)
+        Box(at[0], at[1], at[0] + v.width, at[1] + v.height)
+    }
+
+    /** Makes our windows transparent for the moment of a screenshot. */
+    fun setHidden(on: Boolean) = listOfNotNull(bubble, panel).forEach { it.alpha = if (on) 0f else 1f }
+
     private fun usable(): IntRange {
         val m = wm.maximumWindowMetrics
         val bars = m.windowInsets.getInsetsIgnoringVisibility(
@@ -267,6 +276,7 @@ class OverlayController(
                             box.left * 1000 / s.width, box.top * 1000 / s.height,
                             box.right * 1000 / s.width, box.bottom * 1000 / s.height,
                         ),
+                        landscape = s.width > s.height,
                     )
                     closePicker()
                     onReread()
@@ -336,9 +346,10 @@ class OverlayController(
         const val HANDLE_DP = 38
 
         fun heightDp(size: PanelSize) = when (size) {
-            PanelSize.FULL -> 282
-            PanelSize.COMPACT -> 146
-            PanelSize.MINI -> 60
+            PanelSize.FULL -> 312
+            PanelSize.COMPACT -> 174
+            PanelSize.SMALL -> 126
+            PanelSize.MINI -> 62
         }
     }
 }

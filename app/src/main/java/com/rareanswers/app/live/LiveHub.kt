@@ -12,6 +12,8 @@ data class Reading(
     val question: String? = null,
     val source: Source = Source.PAGE_TEXT,
     val millis: Long = 0,
+    /** False when recognition hesitated and the user should glance at the question. */
+    val sure: Boolean = true,
 )
 
 /** Process-wide state shared by the app screens, the accessibility service and the overlay. */
@@ -25,6 +27,9 @@ object LiveHub {
 
     /** The last looks at the page, newest first. For the check screen; never written to a file. */
     val traces = MutableStateFlow<List<Trace>>(emptyList())
+
+    /** Result of the last check on a picture. */
+    val imageCheck = MutableStateFlow<String?>(null)
 
     private const val KEEP = 4
 

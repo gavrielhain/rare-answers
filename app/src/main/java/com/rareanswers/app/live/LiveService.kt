@@ -13,6 +13,7 @@ import com.rareanswers.app.core.Box
 import com.rareanswers.app.core.HebrewText
 import com.rareanswers.app.core.QuestionDetector
 import com.rareanswers.app.core.ScreenText
+import com.rareanswers.app.core.Stability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,7 +41,12 @@ class LiveService : AccessibilityService() {
     private val worker = Dispatchers.Default.limitedParallelism(1)
     private val trigger = Channel<Unit>(Channel.CONFLATED)
     private val reader = ScreenReader(this)
-    private val ocr = OcrReader(this)
+    private val ocr = OcrReader(
+        this,
+        ownWindows = { withContext(Dispatchers.Main) { overlay?.ownBoxes().orEmpty() } },
+        hideOwn = { withContext(Dispatchers.Main) { overlay?.setHidden(it) } },
+    )
+    private val stability = Stability()
     private val detector = QuestionDetector { App.engine.value?.parser?.coverage(it) ?: 0f }
     private var overlay: OverlayController? = null
     private var loop: Job? = null
@@ -54,7 +60,10 @@ class LiveService : AccessibilityService() {
     private var ocrQuestion: OcrHit? = null
     private var lastRead: String? = null
 
-    private class OcrHit(val text: String, val box: Box)
+    private class OcrHit(val text: String, val box: Box, val sure: Boolean)
+
+    /** Looks in a row that found no question in the picture. */
+    private var misses = 0
 
     override fun onServiceConnected() {
         LiveHub.serviceConnected.value = true
@@ -114,7 +123,9 @@ class LiveService : AccessibilityService() {
             }
             packageNames = arrayOf(browser ?: packageName)
             flags = AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+                // Browsers mark plain text as "not important"; without this it is left out.
+                AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
             notificationTimeout = 50
         }
         info = serviceInfo?.let { "events=${it.eventTypes} flags=${it.flags} capabilities=${it.capabilities}" }.orEmpty()
@@ -132,6 +143,8 @@ class LiveService : AccessibilityService() {
         LiveHub.problem.value = null
         if (App.prefs.bubbleOnAt == 0L) App.prefs.bubbleOnAt = System.currentTimeMillis()
         lastSeen = 0
+        misses = 0
+        stability.reset()
         lastQuestionAt = SystemClock.uptimeMillis()
         ocrQuestion = null
         // Queued behind the close() of the previous run, then loads aside so that page reading does not wait.
@@ -148,9 +161,9 @@ class LiveService : AccessibilityService() {
                     App.prefs.bubbleOnAt = now
                 }
                 if (!Settings.canDrawOverlays(this@LiveService)) withContext(Dispatchers.Main) { overlayLost() }
-                val byEvent = withTimeoutOrNull(POLL_MS) { trigger.receive() } != null
+                val byEvent = withTimeoutOrNull(if (stability.pending) 120 else POLL_MS) { trigger.receive() } != null
                 delay(30) // Lets a burst of page changes settle into one read.
-                runCatching { readOnce(browser, fresh = !byEvent || forced) }
+                runCatching { readOnce(browser, fresh = !byEvent || forced || stability.pending) }
                     .onFailure {
                         if (it is kotlinx.coroutines.CancellationException) throw it
                         Log.w(TAG, "read failed", it)
@@ -187,6 +200,11 @@ class LiveService : AccessibilityService() {
     }
 
     private suspend fun readOnce(browser: String, fresh: Boolean) {
+        if (overlay?.typing?.value == true) {
+            // The page waits while the user types a question by hand; only the keyboard matters.
+            withContext(Dispatchers.Main) { overlay?.layout(emptyList(), reader.keyboardTop(), browserVisible = true) }
+            return
+        }
         val started = SystemClock.uptimeMillis()
         val force = forced
         forced = false
@@ -204,7 +222,7 @@ class LiveService : AccessibilityService() {
             return
         }
         val screen = overlay?.screenBox() ?: return
-        val region = App.prefs.region.value?.toPixels(screen)
+        val region = App.prefs.regionFor(landscape = screen.width > screen.height)?.toPixels(screen)
         val important = answerArea(page.texts, screen)
 
         val base = Trace(
@@ -212,7 +230,17 @@ class LiveService : AccessibilityService() {
             region = region, keyboardTop = keyboard, page = page.texts, pageMillis = SystemClock.uptimeMillis() - started,
         )
         val found = detector.detect(page.texts, screen, region)
+        if (found != null && !force && !stability.accept(found.text, started)) {
+            // Still loading or being typed out: look again in a moment.
+            lastQuestionAt = started
+            if (HebrewText.normalize(found.text) != LiveHub.reading.value.question?.let(HebrewText::normalize)) {
+                publish(ReadStatus.READING, null, important + found.box, keyboard, Source.PAGE_TEXT, 0)
+            }
+            return
+        }
+        if (found == null) stability.reset()
         if (found != null) {
+            misses = 0
             LiveHub.trace(base.copy(question = found.text, raw = found.text, source = Source.PAGE_TEXT))
             lastQuestionAt = started
             ocrQuestion = null
@@ -224,40 +252,45 @@ class LiveService : AccessibilityService() {
         }
 
         // Not exposed as text: read the picture instead.
-        val due = started - lastOcrAt >= OCR_GAP_MS && started - lastQuestionAt >= OCR_DELAY_MS
+        val due = started - lastOcrAt >= OCR_GAP_MS * (1 + misses).coerceAtMost(4) && started - lastQuestionAt >= OCR_DELAY_MS
         if (force || due) {
             lastOcrAt = started
-            val area = region ?: defaultArea(page.webBox ?: screen, keyboard)
-            val result = ocr.read(page.windowId, area, force) {
+            val page0 = defaultArea(page.webBox ?: screen, keyboard)
+            // A marked area that keeps coming up empty is probably out of date: look at the whole page now and then.
+            val marked = region != null && (misses % 3 != 2)
+            val area = if (marked) region else page0
+            val answerTop = page.texts.firstOrNull { it.editable }?.box?.top?.takeIf { it > area.top + area.height / 10 }
+            val result = ocr.read(page.windowId, area, marked, answerTop, force) {
                 ocrQuestion = null
                 publish(ReadStatus.READING, null, important, keyboard, Source.SCREENSHOT, 0)
             }
-            when (val r = result) {
-                is OcrReader.Result.Texts -> {
-                    val hit = detector.detect(r.texts, screen, region)
-                    ocrQuestion = hit?.let { OcrHit(it.text, it.box) }
-                    val took = SystemClock.uptimeMillis() - started
+            when (result) {
+                is OcrReader.Result.Read -> {
+                    val q = result.question
+                    ocrQuestion = q?.let { OcrHit(it.text, it.box, it.sure) }
+                    misses = if (q == null) misses + 1 else 0
                     LiveHub.trace(
                         base.copy(
-                            question = hit?.text, raw = hit?.text, source = Source.SCREENSHOT, ocrMillis = took,
-                            ocr = listOf(OcrRun("page", area, r.texts.joinToString("\n") { it.text }, 0, took)),
+                            question = q?.text, raw = q?.raw, source = Source.SCREENSHOT, ocrMillis = SystemClock.uptimeMillis() - started,
+                            ocr = result.runs.map { OcrRun(it.name, it.area, it.text, it.confidence, it.millis) }, ocrProblem = result.note,
                         ),
                     )
-                    ocr.watch(hit?.box)
                 }
-                OcrReader.Result.Blocked -> {
-                    LiveHub.trace(base.copy(ocrProblem = "SECURE_WINDOW"))
-                    publish(ReadStatus.SCREENSHOT_BLOCKED, null, important, keyboard, Source.SCREENSHOT, 0)
-                    return
+                is OcrReader.Result.Failed -> {
+                    LiveHub.trace(base.copy(ocrProblem = result.reason))
+                    if (result.secure) {
+                        publish(ReadStatus.SCREENSHOT_BLOCKED, null, important, keyboard, Source.SCREENSHOT, 0)
+                        return
+                    }
                 }
-                else -> Unit
+                OcrReader.Result.Unchanged -> Unit
             }
         }
         val hit = ocrQuestion
         if (hit != null) {
             publish(
                 ReadStatus.OK, hit.text, important + hit.box, keyboard, Source.SCREENSHOT,
-                SystemClock.uptimeMillis() - started,
+                SystemClock.uptimeMillis() - started, hit.sure,
             )
         } else if (started - lastQuestionAt >= 600) {
             publish(ReadStatus.NO_QUESTION, null, important, keyboard, Source.PAGE_TEXT, 0)
@@ -285,11 +318,11 @@ class LiveService : AccessibilityService() {
     )
 
     private suspend fun publish(
-        status: ReadStatus, question: String?, important: List<Box>, keyboard: Int?, source: Source, millis: Long,
+        status: ReadStatus, question: String?, important: List<Box>, keyboard: Int?, source: Source, millis: Long, sure: Boolean = true,
     ) = withContext(Dispatchers.Main.immediate) {
         val old = LiveHub.reading.value
         val same = question != null && old.question != null &&
-            HebrewText.normalize(old.question) == HebrewText.normalize(question)
+            (HebrewText.normalize(old.question) == HebrewText.normalize(question) || source == Source.SCREENSHOT && App.session.sameMeaning(question))
         // Keep showing the last question while the page shows results.
         val next = when {
             // A question typed by hand stays until the page shows a different one.
@@ -298,7 +331,7 @@ class LiveService : AccessibilityService() {
             question != null -> {
                 Log.i(TAG, "question read from $source in $millis ms") // Timing only, never the text.
                 App.session.ask(question)
-                Reading(status, question, source, millis)
+                Reading(status, question, source, millis, sure)
             }
             else -> old.copy(status = status)
         }

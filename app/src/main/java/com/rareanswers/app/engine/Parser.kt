@@ -28,6 +28,19 @@ class Parser(private val sql: Sql) {
                 "${Kind.LANG}, ${Kind.COLOR}) AND length(norm) >= 4",
         ) { Triple(it.string(0), it.int(1), it.int(2)) }
 
+    /** Words that questions are made of: category names, places, languages, colors, awards and genres. */
+    val vocabulary: Set<String> by lazy {
+        val out = HashSet<String>()
+        names.forEach { n -> out += n.tokens }
+        out += stopWords
+        hints.keys.forEach { out += it }
+        sql.query(
+            "SELECT norm FROM facet_name WHERE kind IN (${Kind.COUNTRY}, ${Kind.CONTINENT}, ${Kind.GROUP}, ${Kind.LANG}, ${Kind.COLOR}, " +
+                "${Kind.AWARD}, ${Kind.GENRE}, ${Kind.CURRENCY}, ${Kind.INSTRUMENT})",
+        ) { it.string(0) }.forEach { out += it.split(' ') }
+        out.filterTo(HashSet()) { w -> w.length >= 2 && HebrewText.hebrewLetters(w) == w.length }
+    }
+
     /** 0..1: how sure we are that the text is a question about a known category. Used by the detector. */
     fun coverage(text: String): Float {
         val norm = HebrewText.normalize(text)

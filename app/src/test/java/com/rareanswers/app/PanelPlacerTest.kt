@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PanelPlacerTest {
-    private val heights = mapOf(PanelSize.FULL to 700, PanelSize.COMPACT to 380, PanelSize.MINI to 160)
+    private val heights = mapOf(PanelSize.FULL to 700, PanelSize.COMPACT to 380, PanelSize.SMALL to 280, PanelSize.MINI to 160)
 
     /** Tries many layouts: whatever is returned must not cover anything important. */
     @Test

@@ -30,28 +30,27 @@ class ScreenReader(private val service: AccessibilityService) {
 
     fun read(browser: String, fresh: Boolean): PageSnapshot? {
         if (fresh && Build.VERSION.SDK_INT >= 33) service.clearCache()
-        val root = service.rootInActiveWindow?.takeIf { it.packageName == browser }
-            ?: service.windows.asSequence()
-                .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-                .mapNotNull { it.root }
-                .firstOrNull { it.packageName == browser }
-            ?: return null
-        if (fresh && Build.VERSION.SDK_INT < 33) root.refresh()
+        val all = service.windows
+        // A browser can have several windows: the page, a toolbar, a dialog. The active one goes first.
+        val roots = (listOf(service.rootInActiveWindow) + all.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.map { it.root })
+            .filterNotNull().filter { it.packageName == browser }.distinctBy { it.windowId }
+        if (roots.isEmpty()) return null
+        if (fresh && Build.VERSION.SDK_INT < 33) roots.forEach { it.refresh() }
+        val webs = mutableListOf<AccessibilityNodeInfo>()
+        roots.forEach { findWebs(it, 0, webs) }
+        val out = ArrayList<ScreenText>(64)
+        val count = IntArray(1)
+        webs.forEach { collect(it, out, count, 0, clickable = false, heading = false) }
         return PageSnapshot(
-            windowId = root.windowId,
-            webBox = null,
-            texts = emptyList(),
-            address = address(root, browser),
-            windows = service.windows.map { w ->
+            windowId = (webs.maxByOrNull { it.box().run { width.toLong() * height } } ?: roots.first()).windowId,
+            webBox = webs.map { it.box() }.reduceOrNull(Box::union),
+            texts = out,
+            address = roots.firstNotNullOfOrNull { address(it, browser) },
+            windows = all.map { w ->
                 val r = Rect().also(w::getBoundsInScreen)
                 "type=${w.type} active=${w.isActive} ${w.root?.packageName} [${r.left},${r.top},${r.right},${r.bottom}]"
-            },
-        ).let { base ->
-            val out = ArrayList<ScreenText>(64)
-            val web = findWeb(root, 0)
-            if (web != null) collect(web, out, IntArray(1), 0, clickable = false, heading = false)
-            base.copy(webBox = web?.box(), texts = out)
-        }
+            } + "webviews=${webs.size} nodes=${count[0]}",
+        )
     }
 
     private fun address(root: AccessibilityNodeInfo, browser: String): String? {
@@ -64,31 +63,35 @@ class ScreenReader(private val service: AccessibilityService) {
         return null
     }
 
-    private fun findWeb(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
-        if (node.className == "android.webkit.WebView" && node.isVisibleToUser) return node
-        if (depth > 25) return null
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-            findWeb(child, depth + 1)?.let { return it }
+    /** All outermost page views. Frames inside a page are part of its own tree. */
+    private fun findWebs(node: AccessibilityNodeInfo, depth: Int, out: MutableList<AccessibilityNodeInfo>) {
+        if (isWeb(node)) {
+            if (node.isVisibleToUser) out += node
+            return
         }
-        return null
+        if (depth > 40) return
+        for (i in 0 until node.childCount) findWebs(node.getChild(i) ?: continue, depth + 1, out)
     }
+
+    private fun isWeb(node: AccessibilityNodeInfo) = node.className?.contains("WebView") == true
 
     private fun collect(
         node: AccessibilityNodeInfo, out: MutableList<ScreenText>, count: IntArray, depth: Int,
         clickable: Boolean, heading: Boolean,
     ) {
-        if (count[0]++ > MAX_NODES || depth > 60) return
-        val click = clickable || (node.isClickable && node.className != "android.webkit.WebView")
-        val head = heading || node.isHeading
+        if (count[0]++ > MAX_NODES || depth > 90) return
         val visible = node.isVisibleToUser
         if (node.isEditable) {
             if (visible) out += ScreenText("", node.box(), editable = true)
             return // What the user types is never read.
         }
-        val own = (node.text ?: node.contentDescription)?.toString()?.trim().orEmpty()
-        if (own.isNotEmpty() && visible && node.className != "android.webkit.WebView") {
-            out += ScreenText(own, node.box(), clickable = click, heading = head)
+        val box = node.box()
+        // Games often listen for taps on the whole page: that does not make every word in it a button.
+        val click = clickable || (node.isClickable && !isWeb(node) && box.height < service.resources.displayMetrics.heightPixels / 7)
+        val head = heading || node.isHeading
+        val own = (node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)?.toString()?.trim().orEmpty()
+        if (own.isNotEmpty() && visible && !isWeb(node)) {
+            out += ScreenText(own, box, clickable = click, heading = head)
             return // Children repeat the same text.
         }
         for (i in 0 until node.childCount) {
@@ -103,7 +106,7 @@ class ScreenReader(private val service: AccessibilityService) {
     }
 
     private companion object {
-        const val MAX_NODES = 1500
+        const val MAX_NODES = 3000
         val addressIds = listOf(
             "url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_BOX", "url_field",
         )

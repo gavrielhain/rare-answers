@@ -1,7 +1,7 @@
 package com.rareanswers.app.core
 
 /** Panel sizes, from the richest to the smallest. */
-enum class PanelSize { FULL, COMPACT, MINI }
+enum class PanelSize { FULL, COMPACT, SMALL, MINI }
 
 data class Placement(val size: PanelSize, val top: Int)
 

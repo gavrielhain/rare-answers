@@ -62,4 +62,22 @@ class QuestionDetectorTest {
         assertEquals("גורג", HebrewText.normalize("ג'ורג'"))
         assertEquals(1, HebrewText.distance("אפריקה", "אפירקה", 2))
     }
+
+    @Test
+    fun joinsSingleLettersOfAnAnimatedQuestion() {
+        val q = "תנו שם של מדינה באפריקה"
+        // Right to left, 30 pixels a letter; spaces are not reported by the browser.
+        val letters = q.mapIndexedNotNull { i, ch -> if (ch == ' ') null else ScreenText("$ch", Box(970 - i * 30, 500, 1000 - i * 30, 560)) }
+        val page = listOf(t("27", 300)) + letters + t("", 800, editable = true) + t("שלחו", 900, clickable = true)
+        assertEquals(q, detector.detect(page, screen)?.text)
+    }
+
+    @Test
+    fun joinsWordsThatAreSeparatePieces() {
+        val words = "תנו שם של עיר בישראל שמתחילה באות ק".split(' ')
+        var right = 1000
+        val pieces = words.map { w -> ScreenText(w, Box(right - w.length * 28, 500, right, 560)).also { right -= w.length * 28 + 14 } }
+        val page = listOf(t("סיבוב 2", 200)) + pieces + t("", 800, editable = true)
+        assertEquals("תנו שם של עיר בישראל שמתחילה באות ק", detector.detect(page, screen)?.text)
+    }
 }

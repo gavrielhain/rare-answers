@@ -2,6 +2,9 @@ package com.rareanswers.app.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,11 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rareanswers.app.App
+import com.rareanswers.app.data.ImageCheck
 import com.rareanswers.app.data.Report
 import com.rareanswers.app.data.Setup
 import com.rareanswers.app.live.LiveHub
 import com.rareanswers.app.live.bubbleState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Shows what the app really sees and does, so that a problem on the phone can be found. */
@@ -50,7 +57,17 @@ fun CheckScreen() {
     val database by App.database.collectAsState()
     val engine by App.engine.collectAsState()
     val traces by LiveHub.traces.collectAsState()
-    val report by produceState("אוסף נתונים...", tick, connected, database, traces) {
+    val imageCheck by LiveHub.imageCheck.collectAsState()
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            LiveHub.imageCheck.value = "קורא את התמונה..."
+            LiveHub.imageCheck.value = withContext(Dispatchers.Default) {
+                runCatching { ImageCheck.run(c, uri) }.getOrElse { "הבדיקה נכשלה: ${it.javaClass.simpleName}" }
+            }
+        }
+    }
+    val report by produceState("אוסף נתונים...", tick, connected, database, traces, imageCheck) {
         value = withContext(Dispatchers.Default) { Report.build(c) }
     }
 
@@ -81,6 +98,11 @@ fun CheckScreen() {
             },
             Modifier.fillMaxWidth(),
         ) { Text(if (copied) "הדוח הועתק" else "העתק דוח") }
+        OutlinedButton(
+            { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(),
+        ) { Text("בדיקה על צילום מסך") }
+        Text("בחרו צילום מסך של שאלה מהמשחק, והאפליקציה תראה מה היא קוראת ומה היא עונה.", style = MaterialTheme.typography.bodyMedium)
+        imageCheck?.let { Card(Modifier.fillMaxWidth()) { SelectionContainer { Text(it, Modifier.padding(12.dp)) } } }
         Card(Modifier.fillMaxWidth()) {
             SelectionContainer { Text(report, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) }
         }

@@ -38,8 +38,11 @@ class Prefs(context: Context) {
     /** Question area marked by the user, as fractions (per mille) of the screen. */
     private val _region = MutableStateFlow(sp.getString("region", null)?.let(::parseRegion))
     val region: StateFlow<Box?> = _region.asStateFlow()
-    fun setRegion(perMille: Box?) {
-        sp.edit { putString("region", perMille?.run { "$left,$top,$right,$bottom" }) }
+
+    /** The marked area, if it was marked with the phone held the same way as now. */
+    fun regionFor(landscape: Boolean): Box? = _region.value?.takeIf { sp.getBoolean("regionLandscape", false) == landscape }
+    fun setRegion(perMille: Box?, landscape: Boolean = false) {
+        sp.edit { putString("region", perMille?.run { "$left,$top,$right,$bottom" }).putBoolean("regionLandscape", landscape) }
         _region.value = perMille
     }
 

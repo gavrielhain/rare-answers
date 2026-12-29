@@ -1,0 +1,57 @@
+# question ; category ; expected filters (same format as app/src/test/resources/questions.txt)
+תנו שם של צבע ; color ;
+תנו שם של מדינה באפריקה ; country ; continent
+תנו שם של עיר בישראל שמתחילה באות ק ; city_il ; First:ק
+תנו שם של נהר באירופה ; river ; continent
+תנו שם של שחקן שזכה באוסקר ; actor|oscar_actor ; ?award
+תנו שם של עיר בירה ; capital ;
+תנו שם של פרי ; fruit ;
+תנו שם של ירק ; vegetable ;
+תנו שם של ציפור ; bird ;
+תנו שם של כלי נגינה ; instrument ;
+תנו שם של ספר בתנ"ך ; bible_book ;
+תנו שם של זמר ישראלי ; singer_il ; Gender:1
+תנו שם של שפה ; language ;
+תנו שם של מדינה שנגמרת באות ה ; country ; Last:ה
+תנו שם של אוניברסיטה בישראל ; university ; country
+תנו שם של עיר באסיה ; city ; continent
+תנו שם של הר באסיה ; mountain ; continent
+תנו שם של במאי איטלקי ; director ; Gender:1 country
+תנו שם של סרט שיצא בשנת 1994 ; film ; Year:MADE:1994-1994
+תנו שם של קבוצת כדורגל אנגלית ; football_club ; country
+תנו שם של יסוד כימי ; element ;
+תנו שם של תבלין ; spice ;
+תנו שם של דינוזאור ; dinosaur ;
+תנו שם של נשיא ארצות הברית ; us_president ;
+תנו שם של ראש ממשלה ישראלי ; pm_il ;
+תנו שם של אי ביוון ; island ; country
+תנו שם של מלחין איטלקי ; composer ; Gender:1 country
+תנו שם של מטבע ; currency ;
+תנו שם של דמות מהתנ"ך ; bible_person ;
+תנו שם של עיר בצרפת ; city ; country
+תנו שם של סוג גבינה ; cheese ;
+תנו שם של כלב ; dog_breed ;
+תנו שם של שחקן כדורגל ארגנטינאי ; footballer ; Gender:1 country
+תנו שם של מדינה שמתחילה באות מ ; country ; First:מ
+תנו שם של מדינה בדרום אמריקה ; country ; continent
+תנו שם של סופר אמריקאי ; author ; Gender:1 country
+תנו שם של קיבוץ ; kibbutz ;
+תנו שם של פרח ; flower ;
+תנו שם של עץ ; tree ;
+תנו שם של מאכל איטלקי ; dish ; country
+תנו שם של חיה שמתחילה באות נ ; animal ; First:נ
+תנו שם של כוכב לכת ; planet ;
+תנו שם של חברת תעופה ; airline ;
+תנו שם של זוכה פרס נובל לספרות ; nobel_literature|author ; ?award
+תנו שם של רחוב בתל אביב ; street ; ?region
+תנו שם של אתר מורשת עולמית בישראל ; world_heritage ; country
+מדינה באירופה ; country ; continent
+עיר בגרמניה ; city ; country
+נהר בישראל ; river|stream_il ; ?country
+שחקנית ישראלית ; actor_il ; Gender:2
+בעל חיים ימי ; sea_animal|animal ;
+מאכל ישראלי ; dish ; ?country
+איזו מדינה גובלת בגרמניה? ; country ; border
+מה שמו של הר בישראל? ; mountain|mountain_il ; ?country
+תנו שם של מותג מכוניות ; car_brand ;
+תנו שם של כלי תחבורה ; vehicle ;

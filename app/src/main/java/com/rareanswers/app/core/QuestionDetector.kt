@@ -34,8 +34,8 @@ class QuestionDetector(
      */
     fun detect(texts: List<ScreenText>, screen: Box, region: Box? = null): DetectedQuestion? {
         val input = texts.firstOrNull { it.editable }?.box
-        val usable = texts.filter {
-            !it.editable && !it.box.isEmpty && it.box.intersects(screen) &&
+        val usable = joinPieces(texts.filter { !it.editable }).filter {
+             !it.box.isEmpty && it.box.intersects(screen) &&
                 (region == null || region.contains(it.box.centerX, it.box.centerY))
         }
         var best: DetectedQuestion? = null
@@ -60,6 +60,29 @@ class QuestionDetector(
             }
         }
         return best
+    }
+
+    /** Pages may split one line into words or even single letters; pieces that touch become one line again. */
+    private fun joinPieces(texts: List<ScreenText>): List<ScreenText> {
+        val out = mutableListOf<ScreenText>()
+        // Right edge or left edge of the last piece, whichever side the text continues on.
+        var last: ScreenText? = null
+        for (t in texts) {
+            val prev = last
+            val line = out.lastOrNull()
+            last = t
+            if (prev == null || line == null || prev.box.isEmpty || t.box.isEmpty || prev.clickable != t.clickable) { out += t; continue }
+            val high = maxOf(prev.box.height, t.box.height)
+            val overlap = minOf(prev.box.bottom, t.box.bottom) - maxOf(prev.box.top, t.box.top)
+            val gap = maxOf(prev.box.left, t.box.left) - minOf(prev.box.right, t.box.right)
+            val number = isNoise(t.text) && !isCut(line.text)
+            if (overlap < high * 6 / 10 || gap > high * 6 / 10 || number || isNoise(prev.text) && prev === line) { out += t; continue }
+            val letters = prev.text.length == 1 && t.text.length == 1 && gap * 5 < high
+            out[out.lastIndex] = line.copy(
+                text = line.text + (if (letters) "" else " ") + t.text, box = line.box.union(t.box), heading = line.heading || t.heading,
+            )
+        }
+        return out
     }
 
     private fun score(
@@ -101,7 +124,7 @@ class QuestionDetector(
 
     companion object {
         const val THRESHOLD = 4.5f
-        private const val MAX_PARTS = 5
+        private const val MAX_PARTS = 8
         private const val MAX_LENGTH = 160
         private val timer = Regex("^[\\d:.,/%\\s]+(שניות|שנ'?|sec|s)?$")
         private val progress = Regex("^(שאלה|סיבוב|שלב|round)\\s*\\d+(\\s*(מתוך|/|of)\\s*\\d+)?$")
@@ -124,6 +147,15 @@ class QuestionDetector(
 
         /** Length of the opening phrase in normalized text, 0 if there is none. */
         fun cueLength(norm: String): Int = cue.find(norm)?.value?.length ?: 0
+
+        private val openEnd = Regex(
+            "(?:^| )(?:של|שם|את|עם|או|באות|האות|אות|ש?(?:מתחיל|נגמר|מסתיימ|מסתיים)(?:ה|ת|ים|ות)?|שזכה|שזכתה|בשנת|משנת|שנת|שיצא|שיצאה|שגובלת|שגובל|יותר|פחות|בצבע|תנו|תן)$",
+        )
+
+        /** True for "עיר שמתחילה באות": more words must follow, so the text was cut or is still being typed out. */
+        fun isCut(text: String): Boolean = openEnd.containsMatchIn(HebrewText.normalize(text))
+
+        fun isMenuWord(norm: String): Boolean = norm in menuWords
 
         private fun clean(text: String) = text.replace(Regex("\\s+"), " ").trim()
     }

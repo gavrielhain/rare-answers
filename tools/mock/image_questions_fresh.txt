@@ -1,0 +1,57 @@
+# Picked at random from questions.txt.
+תנו שם של ארמון בצרפת ; palace ; country
+תנו שם של רהיט ; furniture ;
+תנו שם של שם של בן ; first_name|name_he_first ; ?Gender:1 ?type
+איזה פרי מתחיל באות ת? ; fruit ; First:ת
+תנו שם של ספר ; book ;
+תנו שם של קומיקאי ; comedian ; Gender:1
+תנו שם של שחקן כדורגל שזכה בכדור הזהב ; footballer ; award
+תנו שם של איבר בגוף ; organ ;
+תנו שם של מדינה שיש בשמה 3 אותיות ; country ; Len:3-3
+תנו שם של שיר של אריק איינשטיין ; song|song_il ; performer
+תנו שם של משוררת ; poet ; Gender:2
+תנו שם של להקה אמריקאית ; band ; country
+תנו שם של לחם ; bread ;
+תנו שם של קבוצת כדורגל ; football_club ;
+תנו שם של חודש עברי ; hebrew_month ;
+תנו שם של עיר שמתחילה באות ב ונגמרת באות ן ; city ; First:ב Last:נ
+תנו שם של יסוד כימי שמתחיל באות ב ; element ; First:ב
+תנו שם של במאי ; director ; Gender:1
+תנו שם של מדינה באסיה ; country ; continent
+תנו שם של אחת ממכות מצרים ; plague ;
+תנו שם של מתמטיקאי יווני ; mathematician ; Gender:1 country
+תנו שם של מדינה באסיה בת 4 אותיות ; country ; continent Len:4-4
+תנו שם של סרט ; film ;
+תנו שם של סרט של סטיבן ספילברג ; film ; director
+תנו שם של חברת רכב ; car_brand ;
+תנו שם של פטריה ; mushroom ;
+תנו שם של עיר באיטלייה ; city ; country
+תנו שם של גורד שחקיים ; skyscraper ;
+תנו שם של סרט ישראלי ; film_il ;
+תנו שם של ספר של סטיבן קינג ; book ; author
+תנו שם של אלבום של פינק פלויד ; album ; performer
+תנו שם של שפה שמתחילה באות ס ; language ; First:ס
+תנו שם של ספר ילדים ; kids_book ;
+תנו שם של קטנייה ; legume ;
+תנו שם של ענף ספורט ; sport ;
+תנו שם של סרט אימה ; film ; genre
+תנו שם של מערכת הפעלה ; os ;
+תנו שם של נהר ברוסיה ; river ; country
+תנו שם של צייר ; painter ; Gender:1
+תנו שם של שחקן כדורסל ששיחק בשיקגו בולס ; basketball_player ; team
+תנו שם של מושב ; moshav ;
+תנו שם של סרט בכיכוב לאונרדו דיקפריו ; film ; cast
+תנו שם של הר געש באיטליה ; volcano ; country
+תנו שם של סרט קומדיה ; film ; genre
+תנו שם של קיבוץ בצפון ; kibbutz ; group
+תנו שם של אימפריה ; empire ;
+תנו שם של מדען ; scientist ; Gender:1
+תנו שם של ספר של עמוס עוז ; book ; author
+ציינו עיר בישראל ; city_il ;
+תנו שם של מלחין ; composer ; Gender:1
+תנו שם של מדינה בלי האות י ; country ; No:י
+תנו שם של עצם בגוף ; bone ;
+תנו שם של פוליטיקאי ישראלי ; politician|mk ; ?Gender:1 ?country
+תנו שם של סרט של דיסני ; disney_film ;
+תנו שם של סרט אנימציה ; animated ;
+תנו שם של משורררת ; poet ; Gender:2

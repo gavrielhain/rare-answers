@@ -38,7 +38,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,12 +87,15 @@ fun PanelUi(c: OverlayController) = AppTheme {
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.SpaceBetween) {
             if (typing) {
-                Typing(c)
+                Typing(c, reading.question.orEmpty())
                 return@Column
             }
             when (size) {
                 PanelSize.MINI -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                    Main(st, reading, old, copied, 20, fade.weight(1f), copy)
+                    Column(Modifier.weight(1f)) {
+                        Main(st, reading, old, copied, 20, fade, copy, small = true)
+                        QuestionLine(c, reading, 16)
+                    }
                     if (st.main != null) {
                         SmallAction("העתקה", copy)
                         SmallAction("אחרת") { App.session.another() }
@@ -106,6 +111,7 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         SmallAction("קרא שוב", c::reread)
                         SmallAction("✕", c::closePanel)
                     }
+                    QuestionLine(c, reading, 26)
                     if (st.main != null) {
                         if (st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
                         Actions(copy)
@@ -114,12 +120,23 @@ fun PanelUi(c: OverlayController) = AppTheme {
                     }
                 }
 
+                PanelSize.SMALL -> {
+                    Row(Modifier.height(46.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Main(st, reading, old, copied, 22, fade.weight(1f), copy)
+                        if (st.main != null) SmallAction("אחרת") { App.session.another() } else SmallAction("קרא שוב", c::reread)
+                        SmallAction("✕", c::closePanel)
+                    }
+                    QuestionLine(c, reading, 26)
+                    if (st.main != null && st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
+                }
+
                 PanelSize.FULL -> {
                     Header(c, reading, st) { more = !more }
                     if (more) {
                         More(c, reading) { more = false }
                         return@Column
                     }
+                    QuestionLine(c, reading, 28)
                     Row(Modifier.height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                         Main(st, reading, old, copied, 28, fade.weight(1f), copy)
                     }
@@ -143,19 +160,41 @@ private fun Header(c: OverlayController, reading: Reading, st: PanelState, onMor
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            st.understanding?.title?.takeIf { it.isNotEmpty() } ?: reading.question ?: statusText(reading),
+            st.understanding?.title?.takeIf { it.isNotEmpty() && st.question != null } ?: statusText(reading),
             Modifier.weight(1f), fontSize = 13.sp, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp,
         )
         SmallAction("קרא שוב", c::reread)
-        SmallAction("הקלדה") { c.setTyping(true) }
         SmallAction("עוד", onMore)
         SmallAction("✕", c::closePanel)
     }
 }
 
+/** The question as it was read. A tap opens it for correction. */
+@Composable
+private fun QuestionLine(c: OverlayController, reading: Reading, height: Int) {
+    val q = reading.question
+    val tight = height < 20
+    Row(
+        Modifier.fillMaxWidth().height(height.dp).clip(RoundedCornerShape(6.dp))
+            .background(if (reading.sure || q == null) Color.Transparent else Color(0xFFFFE9B8)).clickable { c.setTyping(true) }.padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            when {
+                q == null -> "עוד לא נקראה שאלה. אפשר להקליד כאן"
+                reading.sure -> "השאלה: $q"
+                else -> "כדאי לבדוק: $q"
+            },
+            Modifier.weight(1f), fontSize = (if (tight) 12 else 14).sp, lineHeight = (if (tight) 14 else 16).sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = if (reading.sure) muted else Color(0xFF5A3E00),
+        )
+        Text("✎", fontSize = (if (tight) 12 else 16).sp, color = muted)
+    }
+}
+
 /** The one big answer, or an honest line saying why there is none. */
 @Composable
-private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit) {
+private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit, small: Boolean = false) {
     val main = st.main
     if (main == null) {
         val text = when {
@@ -167,7 +206,7 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
             st.understanding.unknown.isNotEmpty() -> "לא הבנתי: \"${st.understanding.unknown.joinToString(" ")}\""
             else -> "אין תשובה מאומתת"
         }
-        Text(text, modifier.padding(horizontal = 4.dp), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(text, modifier.padding(horizontal = 4.dp), fontWeight = FontWeight.SemiBold, fontSize = (if (small) 15 else 17).sp, maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis)
         return
     }
     val belt = belts[main.level - 1]
@@ -178,7 +217,7 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
                 main.name, fontWeight = FontWeight.Bold, fontSize = (if (main.name.length > 18) size - 7 else size).sp,
                 lineHeight = size.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(
+            if (!small) Text(
                 listOfNotNull(
                     if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null, belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
                     if (main.live) "מהאינטרנט" else null,
@@ -308,8 +347,9 @@ private fun More(c: OverlayController, reading: Reading, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Typing(c: OverlayController) {
-    var text by remember { mutableStateOf("") }
+private fun Typing(c: OverlayController, read: String) {
+    // Starts with what was read, so that usually only a letter or two has to be fixed.
+    var text by remember { mutableStateOf(TextFieldValue(read, TextRange(read.length))) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         delay(80) // The window has to become focusable first.
@@ -318,10 +358,11 @@ private fun Typing(c: OverlayController) {
     OutlinedTextField(
         text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
         placeholder = { Text("למשל: נהר באירופה") }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { c.submitTyped(text) }),
+        keyboardActions = KeyboardActions(onSearch = { c.submitTyped(text.text) }),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Button({ c.submitTyped(text) }) { Text("חיפוש") }
+        Button({ c.submitTyped(text.text) }) { Text("חיפוש") }
+        SmallAction("ניקוי") { text = TextFieldValue("") }
         SmallAction("ביטול") { c.setTyping(false) }
     }
 }

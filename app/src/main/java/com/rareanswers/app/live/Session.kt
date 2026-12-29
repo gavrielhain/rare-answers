@@ -71,6 +71,13 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
         start(question) { it.parser.parse(question) }
     }
 
+    /** Recognition may spell the same question a little differently the next time. */
+    fun sameMeaning(question: String): Boolean {
+        val now = _state.value.understanding?.takeIf { it.understood } ?: return false
+        val next = engine?.parser?.parse(question) ?: return false
+        return next.understood && next.category == now.category && next.base == now.base && next.filters.toSet() == now.filters.toSet()
+    }
+
     /** The user picked what the question is about. */
     fun choose(category: Category) {
         val q = _state.value.question ?: return
