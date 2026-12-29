@@ -5,7 +5,8 @@
 - [x] Milestone 3: 549 categories, about 192,000 items, built from Wikidata and Hebrew Wikipedia
 - [x] Learning (belts, accepted / rejected, export / import), practice mode, live Wikidata, in-app updates
 - [x] 395 sample questions, 394 understood; page text to answer: under 100 ms
-- [ ] Emulator check of the complete app
+- [x] Emulator check of the complete app: page text, image questions, panel with an open keyboard
+- [ ] Test on the real game on a real phone
 
 ## Layout
 
@@ -27,3 +28,4 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.
+- Questions drawn as an image: reading took 0.4 to 4 seconds on the CI emulator, so the 1 second goal is only met for page text.
