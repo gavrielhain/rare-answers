@@ -2,9 +2,9 @@
 
 - [x] Milestone 1: the bubble reads and shows the question from the browser (no answers yet)
 - [x] Milestone 2: categories end to end (question, category + filters, answers by rarity)
-- [x] Milestone 3: 545+ categories, about 199,000 items, built from Wikidata and Hebrew Wikipedia
+- [x] Milestone 3: 549 categories, about 192,000 items, built from Wikidata and Hebrew Wikipedia
 - [x] Learning (belts, accepted / rejected, export / import), practice mode, live Wikidata, in-app updates
-- [x] 386 sample questions, 385 understood; page text to answer: under 100 ms
+- [x] 395 sample questions, 394 understood; page text to answer: under 100 ms
 - [ ] Emulator check of the complete app
 
 ## Layout
@@ -25,4 +25,5 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 ## Known gaps
 
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
+- Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.

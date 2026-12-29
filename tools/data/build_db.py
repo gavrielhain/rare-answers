@@ -8,7 +8,7 @@ categories that came out suspiciously small.
 import collections, gzip, hashlib, os, re, sqlite3, sys, zlib
 from categories import CATS
 from common import RAW, load, normalize
-from hand import HAND
+from hand import HAND, RENAME, WRONG
 
 HEB = re.compile("[א-ת]")
 LATIN = re.compile("[A-Za-z]")
@@ -241,7 +241,7 @@ BIG_RANKS = set("Q37517 Q36602 Q38348 Q36732 Q5867959 Q2889003 Q713623 Q5867051 
 FILMS = {"Q11424", "Q5398426", "Q7725634", "Q571", "Q482994", "Q7366"}  # film, series, book, album, song
 
 
-def select(d, rule, report, group=None, names=()):
+def select(d, rule, report, group=None, names=(), cat_key=None):
     P31, P279 = d.p("P31"), d.p("P279")
     strong, weak, fixed, shown = set(), set(), set(), {}
     if "inst" in rule:
@@ -331,6 +331,9 @@ def select(d, rule, report, group=None, names=()):
         out = {q for q in out if d.items[q][1] >= rule["minviews"]}
     out = {q for q in out if not re.match("^(רשימת|רשימה|תולדות|היסטוריה של) ", d.items[q][0])}
     out -= {d.find(t)[1] for t in rule.get("drop", "").split("|") if t}
+    for t in WRONG.get(cat_key, "").split("|"):
+        bad = {q for q in out if t and (PAREN.sub("", d.items[q][0]) == t or hebrew_name(d, q) == t)}
+        out -= bad
     # "עופות דורסים" is not a bird of prey: no category name or Wikipedia category is an answer to itself.
     own = {normalize(t) for t in names} | {normalize(t.split("*")[0]) for t in rule.get("cats", "").split("|")
                                                 if re.search("(ים|ות|[ ].*)$", t.split("*")[0])} - {""}
@@ -430,6 +433,8 @@ def people_names(d):
 def hebrew_name(d, q):
     if d.items[q][0] in SHOWN:
         return SHOWN[d.items[q][0]]
+    if d.items[q][0] in RENAME:
+        return RENAME[d.items[q][0]]
     title, _, redirects, _ = d.items[q]
     name = PAREN.sub("", title).strip()
     if HEB.search(name) and not re.search("[A-Za-z]{4,}", name):
@@ -466,7 +471,7 @@ def main():
             ids = set(people[c["key"]])
             strong, shown = ids, {}
         else:
-            ids, strong, shown = select(d, c["rule"], notes, c["group"], c["names"])
+            ids, strong, shown = select(d, c["rule"], notes, c["group"], c["names"], c["key"])
         names = {}
         for q in ids:
             n = shown.get(q) or hebrew_name(d, q)

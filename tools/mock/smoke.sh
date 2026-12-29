@@ -46,7 +46,11 @@ adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 8; shot 04-bubbl
 sleep 9; shot 05-next-question
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
 # Open the keyboard by touching the answer box (its place on the mock page).
-adb shell input tap $((W*55/100)) $((H*${INPUT_Y:-37}/100)); sleep 4; shot 06-keyboard
+adb shell input tap $((W*55/100)) $((H*${INPUT_Y:-37}/100)); 
+for i in $(seq 12); do sleep 2; adb shell dumpsys input_method | grep -q "mInputShown=true" && break; done
+adb shell dumpsys input_method | grep -E "mInputShown|mCurMethodId|mShowImeWithHardKeyboard" | head -5
+sleep 4; shot 06-keyboard; sleep 8; shot 06b-keyboard-later
+adb shell input text "ga"; sleep 3; shot 06c-typing
 adb shell input keyevent 4; sleep 1
 open "image=1&period=12"; sleep 9; shot 07-image-question; sleep 7; shot 08-image-next; sleep 5; shot 09-image-later
 adb logcat -d -s RareAnswers:* AndroidRuntime:E Tesseract:* | tee $OUT/log.txt
