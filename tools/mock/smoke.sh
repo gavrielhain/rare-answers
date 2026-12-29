@@ -14,7 +14,7 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell input keyevent 3; sleep 20
 adb install -r "$APK"
 adb shell am start -W -n $PKG/.MainActivity; sleep 4; shot 01-first-launch
-adb shell am force-stop $PKG
+adb shell am force-stop $PKG; sleep 8 # The system turns off services of a stopped app a little later.
 U=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
 cat > settings.xml <<X
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
@@ -27,15 +27,21 @@ adb shell restorecon -R /data/data/$PKG
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell settings put secure enabled_accessibility_services $PKG/$PKG.live.LiveService
 adb shell settings put secure accessibility_enabled 1
+for i in 1 2 3 4 5 6; do
+  sleep 4
+  adb shell dumpsys accessibility | grep -q "Bound services:{Service" && break
+  adb shell settings put secure enabled_accessibility_services $PKG/$PKG.live.LiveService
+  adb shell settings put secure accessibility_enabled 1
+done
 adb shell am start -W -n $PKG/.MainActivity; sleep 4; shot 02-ready
 adb shell 'echo "chrome --disable-fre --no-default-browser-check --no-first-run --disable-features=NotificationPermissionVariant" > /data/local/tmp/chrome-command-line'
 adb shell am set-debug-app --persistent com.android.chrome
 adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
 open() { adb shell am start -a android.intent.action.VIEW -d "'http://10.0.2.2:8000/game.html?$1'" com.android.chrome; }
 adb logcat -c
-open "period=15"; sleep 15; shot 03-chrome
+open "period=15"; sleep 25; shot 03-chrome
 adb shell cmd statusbar add-tile $PKG/.live.BubbleTile; sleep 1
-adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 5; shot 04-bubble-on
+adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 8; shot 04-bubble-on
 sleep 9; shot 05-next-question
 S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${S%x*}; H=${S#*x}
 # Open the keyboard by touching the answer box (its place on the mock page).
