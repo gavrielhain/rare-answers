@@ -2,6 +2,7 @@ package com.rareanswers.app.live
 
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +34,7 @@ class BubbleTile : TileService() {
     }
 
     override fun onClick() {
+        Log.i("RareAnswers", "tile clicked, service connected=${LiveHub.serviceConnected.value}")
         if (LiveHub.serviceConnected.value) LiveHub.bubbleOn.value = !LiveHub.bubbleOn.value
     }
 }

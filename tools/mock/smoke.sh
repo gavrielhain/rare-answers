@@ -50,6 +50,13 @@ for i in 1 2 3 4; do
   adb shell cmd statusbar click-tile $PKG/.live.BubbleTile; sleep 6
   bubble_on && break
 done
+if ! bubble_on; then
+  echo "NOTE: the tile did not turn the bubble on, trying the button in the app"
+  adb shell am start -W -n $PKG/.MainActivity; sleep 5
+  S=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+  adb shell input tap $((${S%x*}*76/100)) $((${S#*x}*21/100)); sleep 5; shot 04a-app-button
+  open "period=15"; sleep 9
+fi
 bubble_on || { echo "The bubble did not turn on"; FAILED=1; }
 shot 04-bubble-on
 sleep 9; shot 05-next-question

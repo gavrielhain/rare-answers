@@ -16,7 +16,7 @@
         (all 549 categories answer; 542 tested with a level and a first letter; 180 of the 200 largest with a place)
   - [x] Bug review and full path tests on images
         (time limit for reading a picture, screenshots that never come back, blank pages, pages that split text into letters;
-        with the real recognition library on the Android 16 emulator: 52 of 56 pictures to the right answer)
+        with the real recognition library on the Android 16 emulator: 54 of 56 pictures to the right answer)
   - [ ] Test cases from the user's own screenshots (the files did not arrive with the message)
 
 ## Layout
@@ -40,7 +40,7 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
 - Songs and works with only a Latin title are not in the database.
-- Questions drawn as an image: about 1 second in the middle and up to 4 seconds on the CI emulator, so the 1 second goal is only sure for page text.
+- Questions drawn as an image: recognition alone took 0.1 seconds in the middle and 0.6 at most on the CI emulator. With the screenshot and the wait for a stable picture it is 0.6 to 2.5 seconds, so the 1 second goal is only sure for page text.
 - A heading whose letters are separate boxes reaches us from Chrome as "ת נ ו ש ם", without word borders. It is read from the picture instead.
 - Very narrow, heavy letters that touch each other (the font "karantina20" in the test pictures) are mostly not read.
 - Not checked on a real phone: the real game page, Samsung Internet, Samsung's battery limits, the system installer, speed.
