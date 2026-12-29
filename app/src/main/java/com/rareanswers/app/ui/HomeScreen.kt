@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rareanswers.app.App
 import com.rareanswers.app.data.Setup
+import com.rareanswers.app.data.Updater
 import com.rareanswers.app.live.LiveHub
 
 @Composable
@@ -77,6 +78,16 @@ fun HomeScreen() {
                     OutlinedButton({ Setup.openSite(c, browser, site) }, enabled = browser != null && site.isNotEmpty()) {
                         Text("פתיחת המשחק")
                     }
+                }
+            }
+        }
+
+        val hidden by Updater.repoHidden.collectAsState()
+        if (hidden) {
+            Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("העדכון האוטומטי לא פועל", fontWeight = FontWeight.Bold)
+                    Text(MAKE_PUBLIC, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

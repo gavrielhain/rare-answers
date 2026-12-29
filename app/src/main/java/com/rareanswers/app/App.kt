@@ -3,6 +3,7 @@ package com.rareanswers.app
 import android.app.Application
 import android.util.Log
 import com.rareanswers.app.data.AnswerDb
+import com.rareanswers.app.data.CrashLog
 import com.rareanswers.app.data.LearningStore
 import com.rareanswers.app.data.Prefs
 import com.rareanswers.app.engine.Engine
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         prefs = Prefs(this)
         learning = LearningStore(this)
         scope.launch(Dispatchers.IO) {

@@ -6,7 +6,14 @@
 - [x] Learning (belts, accepted / rejected, export / import), practice mode, live Wikidata, in-app updates
 - [x] 395 sample questions, 394 understood; page text to answer: under 100 ms
 - [x] Emulator check of the complete app: page text, image questions, panel with an open keyboard
-- [ ] Test on the real game on a real phone
+- [x] First test on a real Galaxy A35 (Android 16): failed, questions were not read and no answers came
+- Fixing round 2:
+  - [x] Self-update: check at start and from settings, dialog, progress, system installer, same signing key checked in every build
+  - [ ] Check screen, report, bubble state always visible
+  - [ ] Reading: all windows and nodes, pixel-art text recognition, area marking, stability, tap to fix
+  - [ ] Answers: database checked in the build, closest level, closest categories
+  - [ ] Bug review and full path tests on images
+  - [ ] Test cases from the user's own screenshots (the files did not arrive with the message)
 
 ## Layout
 

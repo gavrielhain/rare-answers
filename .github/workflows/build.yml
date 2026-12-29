@@ -30,13 +30,21 @@ jobs:
         run: gradle testDebugUnitTest --stacktrace
       - name: Build
         run: gradle assembleRelease --stacktrace
+      - name: Check the signing key and the bundled database
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk RareAnswers.apk
+          bash tools/check_apk.sh RareAnswers.apk
       - name: Publish the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk RareAnswers.apk
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest RareAnswers.apk \
-            --target "$GITHUB_SHA" --latest \
-            --title "תשובה נדירה 1.0.$GITHUB_RUN_NUMBER" \
-            --notes "versionCode=$GITHUB_RUN_NUMBER"
+          { echo "versionCode=$GITHUB_RUN_NUMBER"; echo; cat WHATSNEW.md; } > notes.md
+          TITLE="תשובה נדירה 1.0.$GITHUB_RUN_NUMBER"
+          if gh release view latest > /dev/null 2>&1; then
+            # Updated in place, so that the app never meets a moment without a release.
+            gh release upload latest RareAnswers.apk --clobber
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release edit latest --latest --title "$TITLE" --notes-file notes.md
+          else
+            gh release create latest RareAnswers.apk --target "$GITHUB_SHA" --latest --title "$TITLE" --notes-file notes.md
+          fi

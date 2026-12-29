@@ -51,6 +51,7 @@ fun AppRoot() {
             }
         }
     }
+    if (agreed) UpdateDialog()
     if (!agreed) {
         AlertDialog(
             onDismissRequest = {},
