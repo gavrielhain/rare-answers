@@ -44,6 +44,10 @@ object Report {
         understanding(st.question)
         LiveHub.traces.value.forEachIndexed { i, t -> trace(i + 1, t) }
         if (LiveHub.traces.value.isEmpty()) section("עוד לא נקרא דף. הפעילו את הבועה, פתחו את המשחק וחזרו לכאן.")
+        LiveHub.imageCheck.value?.let {
+            section("בדיקה על צילום מסך")
+            append(it).append('\n')
+        }
         section("סיבות סגירה אחרונות")
         CrashLog.exits(c).forEach { append(it).append('\n') }
         section("קריסות אחרונות")
