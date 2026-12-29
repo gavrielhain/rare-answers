@@ -111,6 +111,9 @@ class OcrReader(
     /** The picture of the browser window alone came out empty, so the whole screen is taken instead. */
     private var wholeScreen = Build.VERSION.SDK_INT < 34
 
+    /** Screenshots in a row that the system never answered. */
+    private var silent = 0
+
     /** [onChanged] runs before the slow recognition, once it is clear that the old question is gone. */
     suspend fun read(windowId: Int, area: Box, marked: Boolean, answerTop: Int?, force: Boolean, onChanged: suspend () -> Unit): Result {
         val parser = App.engine.value?.parser ?: return Result.Failed("המאגר עוד נטען", false)
@@ -120,7 +123,13 @@ class OcrReader(
         if (!wholeScreen && blank(shot, area)) {
             wholeScreen = true
             delay(SHOT_GAP_MS)
-            shot = screenshot(windowId, force) as? Shot.Ok ?: return Result.Failed("הצילום ריק", false)
+            val whole = screenshot(windowId, force) as? Shot.Ok
+            if (whole == null || blank(whole, area)) {
+                // The page itself is empty, for example while it loads: nothing is wrong with the picture of the window.
+                wholeScreen = false
+                return Result.Failed("הדף ריק", false)
+            }
+            shot = whole
         }
         watched?.let { w ->
             val still = same(print(shot, w.box), w.print) && (w.noisy || same(print(shot, w.around), w.aroundPrint))
@@ -154,7 +163,7 @@ class OcrReader(
         val moving = again != null && !same(print(again, around), firstAround)
         // Something moves next to the question: either more words of it, or a timer that has nothing to do with it.
         val grew = moving && PictureReader(parser, 800, recognizer::recognize)
-            .read(again!!.picture, around.shift(-again.dx, -again.dy).clip(again.picture), marked = true)?.text != q.text
+            .read(again.picture, around.shift(-again.dx, -again.dy).clip(again.picture), marked = true)?.text != q.text
         if (again != null && (!same(print(again, box), first) || grew)) {
             // Changed while it was being read: the next look will read it again.
             lastPrint = null
@@ -221,11 +230,14 @@ class OcrReader(
             delay(SHOT_GAP_MS)
             shot = shoot(windowId, clean)
         } else if (shot is Shot.Failed && shot.reason == NO_ANSWER) {
+            // Usually it works the second time. A phone that keeps silent gets a picture of the whole screen.
+            if (++silent >= 3 && !wholeScreen) wholeScreen = true
             shot = shoot(windowId, clean)
         } else if (shot is Shot.Failed && !shot.secure && !wholeScreen) {
             wholeScreen = true
             shot = shoot(windowId, clean)
         }
+        if (shot is Shot.Ok) silent = 0
         return shot
     }
 
