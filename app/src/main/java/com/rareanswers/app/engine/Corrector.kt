@@ -1,7 +1,7 @@
 package com.rareanswers.app.engine
 
 import com.rareanswers.app.core.HebrewText
-import com.rareanswers.app.core.QuestionDetector
+import java.util.concurrent.ConcurrentHashMap
 
 /** A question as it was probably meant. [cost] is 0 when nothing had to be changed. */
 data class Corrected(val text: String, val cost: Float)
@@ -12,7 +12,13 @@ data class Corrected(val text: String, val cost: Float)
  */
 class Corrector(vocabulary: Collection<String>) {
     private val words: Set<String> = (vocabulary.asSequence() + common.asSequence()).filter { it.length >= 2 }.toHashSet()
-    private val byLength: Map<Int, List<String>> = words.groupBy { it.length }
+
+    /** Sorted, so that neighbors share their beginnings and the comparison of a beginning is done once. */
+    private val sorted: Array<String> = words.sorted().toTypedArray()
+    private val shared = IntArray(sorted.size) { i -> if (i == 0) 0 else sorted[i].commonPrefixWith(sorted[i - 1]).length }
+
+    /** The same words come back in every attempt and in every look at the same screen. */
+    private val seen = ConcurrentHashMap<String, List<Pair<String, Float>>>()
 
     /** The best repair, when it is clear without knowing what the question means. */
     fun fix(raw: String): Corrected = options(raw).first()
@@ -95,6 +101,7 @@ class Corrector(vocabulary: Collection<String>) {
     private fun known(t: String) = t in words || prefixes.any { t.length > it.length + 2 && t.startsWith(it) && t.substring(it.length) in words }
 
     private fun closest(t: String): List<Pair<String, Float>> {
+        seen[t]?.let { return it }
         val limit = when {
             t.length <= 3 -> 0.5f
             t.length == 4 -> 0.95f
@@ -102,18 +109,39 @@ class Corrector(vocabulary: Collection<String>) {
             else -> 2.1f
         }
         val found = HashMap<String, Float>()
-        fun offer(word: String, c: Float) {
-            if (c <= limit) found.merge(word, c) { a, b -> minOf(a, b) }
-        }
-        for (len in t.length - 2..t.length + 2) for (w in byLength[len].orEmpty()) offer(w, distance(t, w, limit))
+        search(t, limit) { w, c -> found.merge(w, c) { a, b -> minOf(a, b) } }
         for (p in prefixes) {
             if (t.length < p.length + 4 || !t.startsWith(p)) continue
-            val rest = t.substring(p.length)
-            for (len in rest.length - 1..rest.length + 1) for (w in byLength[len].orEmpty()) {
-                if (w.length >= 4) offer(p + w, distance(rest, w, limit) + 0.1f)
-            }
+            search(t.substring(p.length), limit - 0.1f) { w, c -> if (w.length >= 4) found.merge(p + w, c + 0.1f) { a, b -> minOf(a, b) } }
         }
-        return found.entries.sortedBy { it.value }.take(5).map { it.key to it.value }
+        val out = found.entries.sortedBy { it.value }.take(5).map { it.key to it.value }
+        if (seen.size > 2000) seen.clear()
+        seen[t] = out
+        return out
+    }
+
+    /** All words within [limit] of [t]. */
+    private inline fun search(t: String, limit: Float, hit: (String, Float) -> Unit) {
+        val a = codes(t)
+        // columns[d]: the cost of turning every beginning of t into the first d letters of the current word.
+        val columns = Array(MAX_WORD + 1) { FloatArray(a.size + 1) }
+        for (i in a.indices) columns[0][i + 1] = columns[0][i] + GAP[a[i]]
+        var ready = 0
+        var dead = Int.MAX_VALUE
+        for (k in sorted.indices) {
+            val w = sorted[k]
+            if (shared[k] >= dead) continue
+            dead = Int.MAX_VALUE
+            if (w.length > MAX_WORD) { ready = minOf(ready, shared[k]); continue }
+            var d = minOf(ready, shared[k])
+            while (d < w.length) {
+                val low = step(columns[d], columns[d + 1], a, code(w[d]))
+                d++
+                if (low > limit) { dead = d; break }
+            }
+            ready = d
+            if (dead == Int.MAX_VALUE) columns[w.length][a.size].let { if (it <= limit) hit(w, it) }
+        }
     }
 
     companion object {
@@ -130,34 +158,62 @@ class Corrector(vocabulary: Collection<String>) {
             'ט' to listOf("נו", "ני", "וצ", "גו"), 'א' to listOf("וצ", "יצ", "צי"), 'ם' to listOf("רו", "דו"), 'ל' to listOf("יל", "לי"),
         )
 
-        private fun swap(a: Char, b: Char): Float = when {
-            a == b -> 0f
-            HebrewText.foldFinal(a) == HebrewText.foldFinal(b) -> 0.15f
-            alike[a]?.contains(b) == true -> 0.45f
-            else -> 1f
+        private const val MAX_WORD = 18
+
+        /** Hebrew letters in order, then the space, then everything else. */
+        private const val CODES = 29
+
+        private fun code(c: Char) = if (c in 'א'..'ת') c - 'א' else if (c == ' ') 27 else 28
+
+        private fun codes(t: String) = IntArray(t.length) { code(t[it]) }
+
+        private fun letter(code: Int) = 'א' + code
+
+        private val SWAP = FloatArray(CODES * CODES) { i ->
+            val x = i / CODES
+            val y = i % CODES
+            when {
+                x == y -> if (x == 28) 1f else 0f
+                x >= 27 || y >= 27 -> 1f
+                HebrewText.foldFinal(letter(x)) == HebrewText.foldFinal(letter(y)) -> 0.15f
+                alike[letter(x)]?.contains(letter(y)) == true -> 0.45f
+                else -> 1f
+            }
+        }
+        private val GAP = FloatArray(CODES) { i -> if (i < 27 && letter(i) in "יון") 0.6f else 0.9f }
+        private val SPLIT = BooleanArray(CODES * CODES * CODES).also { table ->
+            for ((whole, parts) in split) for (p in parts) if (p.length == 2) table[(code(whole) * CODES + code(p[0])) * CODES + code(p[1])] = true
         }
 
-        private fun gap(c: Char) = if (c == 'י' || c == 'ו' || c == 'ן') 0.6f else 0.9f
-
-        fun distance(a: String, b: String, max: Float): Float {
-            var before = FloatArray(0)
-            var prev = FloatArray(b.length + 1)
-            for (j in b.indices) prev[j + 1] = prev[j] + gap(b[j])
+        /** Adds one letter [b] of the known word. Returns the lowest cost, for giving up early. */
+        private fun step(prev: FloatArray, cur: FloatArray, a: IntArray, b: Int): Float {
+            cur[0] = prev[0] + GAP[b]
+            var low = cur[0]
             for (i in a.indices) {
-                val cur = FloatArray(b.length + 1)
-                cur[0] = prev[0] + gap(a[i])
-                var low = cur[0]
-                for (j in b.indices) {
-                    cur[j + 1] = minOf(prev[j] + swap(a[i], b[j]), prev[j + 1] + gap(a[i]), cur[j] + gap(b[j]))
-                    // One wide letter that fell apart into two.
-                    if (i > 0 && split[b[j]]?.contains(a.substring(i - 1, i + 1)) == true) cur[j + 1] = minOf(cur[j + 1], before[j] + 0.6f)
-                    if (cur[j + 1] < low) low = cur[j + 1]
-                }
-                if (low > max && prev.min() > max) return Float.MAX_VALUE
-                before = prev
-                prev = cur
+                var c = prev[i] + SWAP[a[i] * CODES + b]
+                val skip = cur[i] + GAP[a[i]]
+                if (skip < c) c = skip
+                val add = prev[i + 1] + GAP[b]
+                if (add < c) c = add
+                // One wide letter that fell apart into two.
+                if (i > 0 && SPLIT[(b * CODES + a[i - 1]) * CODES + a[i]] && prev[i - 1] + 0.6f < c) c = prev[i - 1] + 0.6f
+                cur[i + 1] = c
+                if (c < low) low = c
             }
-            return prev[b.length]
+            return low
+        }
+
+        /** How far the recognized [a] is from the real [b]; at least MAX_VALUE when it is over [max]. */
+        fun distance(a: String, b: String, max: Float): Float {
+            val q = codes(a)
+            var prev = FloatArray(q.size + 1)
+            var cur = FloatArray(q.size + 1)
+            for (i in q.indices) prev[i + 1] = prev[i] + GAP[q[i]]
+            for (ch in b) {
+                if (step(prev, cur, q, code(ch)) > max) return Float.MAX_VALUE
+                val t = prev; prev = cur; cur = t
+            }
+            return prev[q.size]
         }
 
         private val openings = listOf("תנו שם של", "תן שם של", "תני שם של", "כתבו שם של", "ציינו שם של", "רשמו שם של", "מה שמו של", "מה שמה של", "איזו", "איזה")
@@ -171,10 +227,5 @@ class Corrector(vocabulary: Collection<String>) {
                 "החמישים השישים השבעים השמונים התשעים האלפיים העשרים"
             ).split(' ')
 
-        /** Everything the parser can name with a word or two. */
-        fun of(parser: Parser) = Corrector(parser.vocabulary)
-
-        /** Whether the text starts like a question. */
-        fun hasOpening(text: String) = QuestionDetector.cueLength(HebrewText.normalize(text)) > 0
     }
 }

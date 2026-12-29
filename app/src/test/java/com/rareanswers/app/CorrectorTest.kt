@@ -1,12 +1,11 @@
 package com.rareanswers.app
 
-import com.rareanswers.app.engine.Corrector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CorrectorTest {
-    private val c = Corrector.of(TestDb.engine.parser)
+    private val c = TestDb.engine.parser.corrector
 
     /** Mistakes that the recognition really made on pictures in the style of the game. */
     @Test

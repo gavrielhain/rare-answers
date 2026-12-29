@@ -28,6 +28,14 @@ class Parser(private val sql: Sql) {
                 "${Kind.LANG}, ${Kind.COLOR}) AND length(norm) >= 4",
         ) { Triple(it.string(0), it.int(1), it.int(2)) }
 
+    /** The same few words are asked about again for every possible reading of a question. */
+    private val closeCache = ConcurrentHashMap<String, List<Triple<String, Int, Int>>>()
+
+    private fun closeFacets(word: String): List<Triple<String, Int, Int>> {
+        if (closeCache.size > 2000) closeCache.clear()
+        return closeCache.getOrPut(word) { fuzzyFacets.filter { HebrewText.distance(word, it.first, 1) <= 1 } }
+    }
+
     /** Words that questions are made of: category names, places, languages, colors, awards and genres. */
     val vocabulary: Set<String> by lazy {
         val out = HashSet<String>()
@@ -52,7 +60,11 @@ class Parser(private val sql: Sql) {
         return 0.6f + 0.4f * hit.count / tokens.size
     }
 
-    fun parse(question: String): Understanding {
+    /** Repairs recognition mistakes. Built once: it holds thousands of words. */
+    val corrector: Corrector by lazy { Corrector(vocabulary) }
+
+    /** @param suggest false when only the meaning matters: finding similar categories takes time. */
+    fun parse(question: String, suggest: Boolean = true): Understanding {
         val norm = HebrewText.normalize(question)
         var text = " " + norm.substring(QuestionDetector.cueLength(norm)).trim() + " "
         if (text.isBlank()) text = " $norm "
@@ -105,7 +117,7 @@ class Parser(private val sql: Sql) {
         if (exact == null && hit?.count == 1 && unknown.isNotEmpty()) {
             return Understanding(
                 question = question, category = null, base = null, filters = emptyList(), unknown = tokens, coverage = 0f,
-                suggestions = (listOfNotNull(category) + suggest(tokens, category)).take(3),
+                suggestions = (listOfNotNull(category) + (if (suggest) suggest(tokens, category) else emptyList())).take(3),
             )
         }
 
@@ -119,7 +131,7 @@ class Parser(private val sql: Sql) {
             filters = filters,
             unknown = unknown,
             coverage = 1f - unknown.size.toFloat() / total,
-            suggestions = if ((category == null && base == null) || unknown.isNotEmpty()) (listOfNotNull(category) + suggest(tokens, category)).take(3) else if (twins.isNotEmpty()) (listOfNotNull(category) + twins).take(3) else emptyList(),
+            suggestions = if ((category == null && base == null) || unknown.isNotEmpty()) (listOfNotNull(category) + (if (suggest) suggest(tokens, category) else emptyList())).take(3) else if (twins.isNotEmpty()) (listOfNotNull(category) + twins).take(3) else emptyList(),
         )
     }
 
@@ -159,6 +171,10 @@ class Parser(private val sql: Sql) {
     private fun dropArticle(s: String) = if (s.length > 3 && s[0] == 'ה') s.substring(1) else s
 
     /** Letters that sound alike and vowel letters are the usual spelling mistakes: "מדינא", "כדורגאל". */
+    private val nameSounds: Map<String, String> = names.flatMap { it.tokens }.associateWith(::sound)
+
+    private fun soundOf(token: String) = nameSounds[token] ?: sound(token)
+
     private fun sound(s: String) = buildString {
         for ((i, c) in s.withIndex()) when (c) {
             'א', 'ה', 'ע' -> if (i == 0) append('א') else if (i == s.lastIndex) append('ה')
@@ -172,6 +188,7 @@ class Parser(private val sql: Sql) {
 
     private fun fuzzyName(span: List<String>): Name? {
         if (span.none { it.length >= 4 } || span.all { it in stopWords }) return null
+        val sounds = span.map(::sound)
         var best: Name? = null
         var bestCost = Int.MAX_VALUE
         for (name in names) {
@@ -181,7 +198,7 @@ class Parser(private val sql: Sql) {
                 val a = span[i]
                 val b = name.tokens[i]
                 if (a == b) continue
-                if (sound(a) == sound(b)) continue
+                if (sounds[i] == soundOf(b)) continue
                 val limit = if (minOf(a.length, b.length) >= 7) 2 else if (minOf(a.length, b.length) >= 4) 1 else 0
                 val d = if (limit == 0) 9 else HebrewText.distance(a, b, limit)
                 if (d > limit) { cost = 99; break }
@@ -296,7 +313,7 @@ class Parser(private val sql: Sql) {
             choose(variant, found, category, base, hint, text.startsWith("ב"), negate)?.let { return it }
         }
         if (known.isEmpty() && span.size == 1 && text.length >= 5) {
-            val close = fuzzyFacets.filter { f -> variants.any { it.length >= 4 && HebrewText.distance(it, f.first, 1) <= 1 } }
+            val close = variants.filter { it.length >= 4 }.flatMap(::closeFacets).distinct()
             for ((name, found) in close.groupBy({ it.first }, { it.second to it.third })) {
                 choose(name, found, category, base, hint, text.startsWith("ב"), negate)?.let { return it }
             }

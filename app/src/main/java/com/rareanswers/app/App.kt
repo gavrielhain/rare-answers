@@ -34,6 +34,7 @@ class App : Application() {
                 e.ask("תנו שם של מדינה באפריקה") // Warms up the caches before the first real question.
                 _engine.value = e
                 _database.value = true
+                e.parser.corrector.fix("חנו שס של מדינח באפריקח") // The same for questions read from a picture.
                 _practice.value = Practice(db, e)
                 Log.i("RareAnswers", "database ready in ${System.currentTimeMillis() - start} ms")
                 learning.learning.collectLatest { e.learning = it }

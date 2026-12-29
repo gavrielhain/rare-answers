@@ -68,6 +68,9 @@ class LiveService : AccessibilityService() {
     /** Looks in a row that found no question in the picture. */
     private var misses = 0
 
+    /** This page gave a question as text before, so the next one is probably just loading. */
+    private var pageHasText = false
+
     override fun onServiceConnected() {
         LiveHub.serviceConnected.value = true
         listen(null)
@@ -148,6 +151,7 @@ class LiveService : AccessibilityService() {
         if (App.prefs.bubbleOnAt == 0L) App.prefs.bubbleOnAt = System.currentTimeMillis()
         lastSeen = 0
         misses = 0
+        pageHasText = false
         stability.reset()
         lastQuestionAt = SystemClock.uptimeMillis()
         ocrQuestion = null
@@ -248,6 +252,7 @@ class LiveService : AccessibilityService() {
         if (found == null) stability.reset()
         if (found != null) {
             misses = 0
+            pageHasText = true
             lastBox = found.box
             LiveHub.trace(base.copy(question = found.text, raw = found.text, source = Source.PAGE_TEXT))
             lastQuestionAt = started
@@ -260,7 +265,7 @@ class LiveService : AccessibilityService() {
         }
 
         // Not exposed as text: read the picture instead.
-        val due = started - lastOcrAt >= OCR_GAP_MS * (1 + misses).coerceAtMost(4) && started - lastQuestionAt >= OCR_DELAY_MS
+        val due = started - lastOcrAt >= OCR_GAP_MS * (1 + misses).coerceAtMost(4) && started - lastQuestionAt >= (if (pageHasText) PAGE_WAIT_MS else OCR_DELAY_MS)
         if (force || due) {
             lastOcrAt = started
             val page0 = defaultArea(page.webBox ?: screen, keyboard)
@@ -275,7 +280,10 @@ class LiveService : AccessibilityService() {
             when (result) {
                 is OcrReader.Result.Read -> {
                     val q = result.question
-                    if (q != null) lastBox = q.box
+                    if (q != null) {
+                        lastBox = q.box
+                        pageHasText = false
+                    }
                     ocrQuestion = q?.let { OcrHit(it.text, it.box, it.sure) }
                     misses = if (q == null && !result.changing) misses + 1 else 0
                     Log.i(TAG, "picture read: found=${q != null} changing=${result.changing} attempts=${result.runs.size} in ${SystemClock.uptimeMillis() - started} ms")
@@ -367,5 +375,6 @@ class LiveService : AccessibilityService() {
         private const val MIN_GAP_MS = 90L
         private const val OCR_GAP_MS = 500L
         private const val OCR_DELAY_MS = 500L
+        private const val PAGE_WAIT_MS = 2000L
     }
 }

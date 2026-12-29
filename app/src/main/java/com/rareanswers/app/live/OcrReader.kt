@@ -288,7 +288,7 @@ class OcrReader(
         val direct = Executor { it.run() }
         const val TOO_SOON = "מוקדם מדי"
         const val NO_ANSWER = "המערכת לא החזירה צילום"
-        const val SHOT_WAIT_MS = 1500L
+        const val SHOT_WAIT_MS = 1000L
         const val PRINT_W = 90
         const val PRINT_H = 60
 

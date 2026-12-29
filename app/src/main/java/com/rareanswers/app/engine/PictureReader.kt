@@ -31,7 +31,8 @@ class PictureReader(
 ) {
     private var deadline = Long.MAX_VALUE
 
-    private val corrector = Corrector.of(parser)
+    private val corrector = parser.corrector
+    private val parsed = HashMap<String, Understanding>()
 
     private class Try(val look: Look, val fixed: Corrected, val raw: String, val key: String, val score: Float)
 
@@ -41,6 +42,7 @@ class PictureReader(
      * @param marked true when the user marked [area], so that it holds the question and little else.
      */
     fun read(p: Picture, area: Box, marked: Boolean, answerTop: Int? = null, runs: MutableList<PictureRun> = mutableListOf(), last: Box? = null): PictureQuestion? {
+        parsed.clear()
         deadline = System.nanoTime() + budgetMs * 1_000_000
         val blocks = PicturePrep.blocks(p, area).sortedByDescending { likely(it.box, it.lineHeight, area, answerTop) + minOf(1.5f, PicturePrep.density(p, it.box, it.lineHeight) / 2f) + if (last?.intersects(it.box) == true) 1.5f else 0f }.take(if (marked) 3 else 6)
         val places = blocks.map { grow(it.box, it.lineHeight / 3, p) }.toMutableList()
@@ -142,7 +144,7 @@ class PictureReader(
     }
 
     private fun judge(look: Look, raw: String, fixed: Corrected, dropped: Float): Try {
-        val u = parser.parse(fixed.text)
+        val u = parsed.getOrPut(fixed.text) { parser.parse(fixed.text, suggest = false) }
         val opening = QuestionDetector.cueLength(HebrewText.normalize(fixed.text)) > 0
         val letters = HebrewText.hebrewLetters(raw)
         // A picture that happens to resemble a short word is not a question.
