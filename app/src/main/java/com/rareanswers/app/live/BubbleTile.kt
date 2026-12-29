@@ -5,6 +5,7 @@ import android.service.quicksettings.TileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** Quick settings tile: turns the bubble on and off without leaving the browser. */
@@ -13,13 +14,14 @@ class BubbleTile : TileService() {
 
     override fun onStartListening() {
         job = CoroutineScope(Dispatchers.Main).launch {
-            LiveHub.bubbleOn.collect { on ->
+            combine(LiveHub.bubbleOn, LiveHub.serviceConnected) { on, connected -> on to connected }.collect { (on, connected) ->
                 qsTile?.apply {
                     state = when {
-                        !LiveHub.serviceConnected.value -> Tile.STATE_UNAVAILABLE
+                        !connected -> Tile.STATE_UNAVAILABLE
                         on -> Tile.STATE_ACTIVE
                         else -> Tile.STATE_INACTIVE
                     }
+                    subtitle = if (!connected) "צריך להפעיל נגישות" else if (on) "פועלת" else "כבויה"
                     updateTile()
                 }
             }

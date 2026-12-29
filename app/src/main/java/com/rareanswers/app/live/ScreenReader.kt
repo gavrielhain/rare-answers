@@ -3,6 +3,7 @@ package com.rareanswers.app.live
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.rareanswers.app.core.Box
@@ -20,6 +21,9 @@ data class PageSnapshot(
 
 /** Reads the visible page text of the chosen browser through the accessibility tree. */
 class ScreenReader(private val service: AccessibilityService) {
+
+    /** A huge page must not hold up the reading for seconds. */
+    private var deadline = 0L
 
     /** Top of the on-screen keyboard, or null when it is closed. Only window bounds are used. */
     fun keyboardTop(): Int? = service.windows
@@ -40,6 +44,7 @@ class ScreenReader(private val service: AccessibilityService) {
         roots.forEach { findWebs(it, 0, webs) }
         val out = ArrayList<ScreenText>(64)
         val count = IntArray(1)
+        deadline = SystemClock.uptimeMillis() + MAX_MS
         webs.forEach { collect(it, out, count, 0, clickable = false, heading = false) }
         return PageSnapshot(
             windowId = (webs.maxByOrNull { it.box().run { width.toLong() * height } } ?: roots.first()).windowId,
@@ -79,7 +84,7 @@ class ScreenReader(private val service: AccessibilityService) {
         node: AccessibilityNodeInfo, out: MutableList<ScreenText>, count: IntArray, depth: Int,
         clickable: Boolean, heading: Boolean,
     ) {
-        if (count[0]++ > MAX_NODES || depth > 90) return
+        if (count[0]++ > MAX_NODES || depth > 90 || SystemClock.uptimeMillis() > deadline) return
         val visible = node.isVisibleToUser
         if (node.isEditable) {
             if (visible) out += ScreenText("", node.box(), editable = true)
@@ -107,6 +112,7 @@ class ScreenReader(private val service: AccessibilityService) {
 
     private companion object {
         const val MAX_NODES = 3000
+        const val MAX_MS = 1500L
         val addressIds = listOf(
             "url_bar", "location_bar_edit_text", "mozac_browser_toolbar_url_view", "ADDRESSBAR_URL_BOX", "url_field",
         )

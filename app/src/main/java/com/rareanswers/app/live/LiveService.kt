@@ -60,6 +60,9 @@ class LiveService : AccessibilityService() {
     private var ocrQuestion: OcrHit? = null
     private var lastRead: String? = null
 
+    /** The next question will probably appear where the last one was, so that place stays free. */
+    private var lastBox: Box? = null
+
     private class OcrHit(val text: String, val box: Box, val sure: Boolean)
 
     /** Looks in a row that found no question in the picture. */
@@ -91,6 +94,7 @@ class LiveService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        lastBox = null
         overlay?.screenChanged()
         reread()
     }
@@ -147,6 +151,8 @@ class LiveService : AccessibilityService() {
         stability.reset()
         lastQuestionAt = SystemClock.uptimeMillis()
         ocrQuestion = null
+        lastBox = null
+        lastRead = null
         // Queued behind the close() of the previous run, then loads aside so that page reading does not wait.
         loader = main.launch(worker) {
             withContext(Dispatchers.IO) { runCatching(ocr::prepare).onFailure { Log.w(TAG, "text recognition failed to load", it) } }
@@ -224,7 +230,7 @@ class LiveService : AccessibilityService() {
         }
         val screen = overlay?.screenBox() ?: return
         val region = App.prefs.regionFor(landscape = screen.width > screen.height)?.toPixels(screen)
-        val important = answerArea(page.texts, screen)
+        val important = answerArea(page.texts, screen) + listOfNotNull(lastBox)
 
         val base = Trace(
             at = System.currentTimeMillis(), browser = browser, address = page.address, windows = page.windows, screen = screen,
@@ -235,18 +241,19 @@ class LiveService : AccessibilityService() {
             // Still loading or being typed out: look again in a moment.
             lastQuestionAt = started
             if (HebrewText.normalize(found.text) != LiveHub.reading.value.question?.let(HebrewText::normalize)) {
-                publish(ReadStatus.READING, null, important + found.box, keyboard, Source.PAGE_TEXT, 0)
+                publish(ReadStatus.READING, null, answerArea(page.texts, screen) + found.box, keyboard, Source.PAGE_TEXT, 0)
             }
             return
         }
         if (found == null) stability.reset()
         if (found != null) {
             misses = 0
+            lastBox = found.box
             LiveHub.trace(base.copy(question = found.text, raw = found.text, source = Source.PAGE_TEXT))
             lastQuestionAt = started
             ocrQuestion = null
             publish(
-                ReadStatus.OK, found.text, important + found.box, keyboard, Source.PAGE_TEXT,
+                ReadStatus.OK, found.text, answerArea(page.texts, screen) + found.box, keyboard, Source.PAGE_TEXT,
                 SystemClock.uptimeMillis() - started,
             )
             return
@@ -268,6 +275,7 @@ class LiveService : AccessibilityService() {
             when (result) {
                 is OcrReader.Result.Read -> {
                     val q = result.question
+                    if (q != null) lastBox = q.box
                     ocrQuestion = q?.let { OcrHit(it.text, it.box, it.sure) }
                     misses = if (q == null) misses + 1 else 0
                     LiveHub.trace(
@@ -290,7 +298,7 @@ class LiveService : AccessibilityService() {
         val hit = ocrQuestion
         if (hit != null) {
             publish(
-                ReadStatus.OK, hit.text, important + hit.box, keyboard, Source.SCREENSHOT,
+                ReadStatus.OK, hit.text, answerArea(page.texts, screen) + hit.box, keyboard, Source.SCREENSHOT,
                 SystemClock.uptimeMillis() - started, hit.sure,
             )
         } else if (started - lastQuestionAt >= 600) {
@@ -328,7 +336,7 @@ class LiveService : AccessibilityService() {
         val next = when {
             // A question typed by hand stays until the page shows a different one.
             same -> old.copy(status = status)
-            question != null && old.source == Source.MANUAL && question == lastRead -> old
+            question != null && old.source == Source.MANUAL && question == lastRead -> old.copy(status = status)
             question != null -> {
                 Log.i(TAG, "question read from $source in $millis ms") // Timing only, never the text.
                 App.session.ask(question)
