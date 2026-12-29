@@ -28,7 +28,8 @@ function show(){
   else if(location.search.includes('split=1')){
     // Typed out letter by letter, every letter in its own element, and the whole page listens for taps.
     const h=document.getElementById('q');h.textContent='';document.body.onclick=()=>{};document.getElementById('a').focus({preventScroll:true});
-    [...q].forEach((ch,i)=>setTimeout(()=>{const s=document.createElement('span');s.style.display='inline-block';s.innerHTML=ch===' '?'&nbsp;':ch;h.appendChild(s);},i*50));
+    let k=0;q.split(' ').forEach((w,j)=>{const g=document.createElement('span');g.style.whiteSpace='nowrap';if(j)h.append(' ');h.appendChild(g);
+      [...w].forEach(ch=>setTimeout(()=>{const s=document.createElement('span');s.style.display='inline-block';s.textContent=ch;g.appendChild(s);},50*k++));});
   } else document.getElementById('q').textContent=q;
   document.title='mock '+n;
 }

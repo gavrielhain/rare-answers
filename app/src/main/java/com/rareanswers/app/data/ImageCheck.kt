@@ -24,7 +24,7 @@ object ImageCheck {
             val start = SystemClock.elapsedRealtime()
             // The bars of the phone and of the browser are not part of the page.
             val area = Box(0, picture.height * 4 / 100, picture.width, picture.height)
-            val q = PictureReader(engine.parser, recognizer::recognize).read(picture, area, marked = false, runs = runs)
+            val q = PictureReader(engine.parser, recognize = recognizer::recognize).read(picture, area, marked = false, runs = runs)
             val readMs = SystemClock.elapsedRealtime() - start
             return buildString {
                 appendLine("תמונה: ${picture.width}x${picture.height}, קריאה: $readMs אלפיות שנייה")

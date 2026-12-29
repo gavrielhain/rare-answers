@@ -19,7 +19,10 @@ import java.util.Collections
 class ImagesTest {
     private val folder = listOf("src/test/resources/screens", "app/src/test/resources/screens").map(::File).first { it.exists() }
     private val engine = TestDb.engine
-    private val reader = PictureReader(engine.parser) { p -> Cli.recognize(p).let { (t, c) -> Recognized(t, c) } }
+    private val attempts = java.util.concurrent.atomic.AtomicInteger()
+
+    /** No time limit here: the build machine runs many programs at once. */
+    private fun reader() = PictureReader(engine.parser, 60_000) { p -> Cli.recognize(p).let { (t, c) -> Recognized(t, c) } }
 
     private class Row(val file: String, val question: String, val box: Box)
     private class Outcome(val file: String, val text: Boolean, val category: Boolean, val meaning: Boolean, val answer: Boolean, val sure: Boolean, val note: String)
@@ -38,7 +41,10 @@ class ImagesTest {
         val out = Collections.synchronizedList(mutableListOf<Outcome>())
         rows(set).parallelStream().forEach { r ->
             val p = Cli.load(File(folder, "$set/${r.file}"))
-            val q = reader.read(p, Box(0, 0, p.width, p.height), marked = false)
+            val runs = mutableListOf<com.rareanswers.app.engine.PictureRun>()
+            // Readers keep a clock, so every picture gets its own.
+            val q = reader().read(p, Box(0, 0, p.width, p.height), marked = false, runs = runs)
+            attempts.addAndGet(runs.size)
             val right = engine.ask(r.question)
             val got = q?.let { engine.ask(it.text) }
             val answer = got?.takeIf { it.understanding.unknown.isEmpty() }?.let { engine.pick(it, 4, emptySet()) }?.main
@@ -60,6 +66,7 @@ class ImagesTest {
         val all = run(set)
         fun rate(f: (Outcome) -> Boolean) = all.count(f) * 100 / all.size
         println("$set: ${all.size} pictures. text exact ${rate { it.text }}%, category ${rate { it.category }}%, category and filters ${rate { it.meaning }}%, right answer ${rate { it.answer }}%")
+        println("  attempts for a picture: ${attempts.get().toFloat() / all.size}")
         println("  wrong but not marked as doubtful: ${all.count { it.sure && !it.meaning }}")
         all.filterNot { it.meaning && it.answer }.forEach { println("  ${it.file}: ${it.note}") }
         assertTrue(all.size >= 40)
@@ -86,8 +93,8 @@ class ImagesTest {
         val wrong = rows("game").filterIndexed { i, _ -> i % 2 == 0 }.parallelStream().map { r ->
             val p = Cli.load(File(folder, "game/${r.file}"))
             listOfNotNull(
-                reader.read(p, Box(0, 0, p.width, r.box.top - 20), marked = false),
-                reader.read(p, Box(0, r.box.bottom + 20, p.width, p.height), marked = false),
+                reader().read(p, Box(0, 0, p.width, r.box.top - 20), marked = false),
+                reader().read(p, Box(0, r.box.bottom + 20, p.width, p.height), marked = false),
             ).map { r.file + ": " + it.text }
         }.toList().flatten()
         println("invented questions: $wrong")

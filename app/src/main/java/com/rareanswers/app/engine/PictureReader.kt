@@ -23,7 +23,14 @@ data class PictureQuestion(
 )
 
 /** Finds the question in a picture of the game: where the text is, several ways to read it, and correction. */
-class PictureReader(private val parser: Parser, private val recognize: (Page) -> Recognized) {
+class PictureReader(
+    private val parser: Parser,
+    /** After this time no new attempt starts, and the best one so far is the result. */
+    private val budgetMs: Long = 2500,
+    private val recognize: (Page) -> Recognized,
+) {
+    private var deadline = Long.MAX_VALUE
+
     private val corrector = Corrector.of(parser)
 
     private class Try(val look: Look, val fixed: Corrected, val raw: String, val key: String, val score: Float)
@@ -34,26 +41,28 @@ class PictureReader(private val parser: Parser, private val recognize: (Page) ->
      * @param marked true when the user marked [area], so that it holds the question and little else.
      */
     fun read(p: Picture, area: Box, marked: Boolean, answerTop: Int? = null, runs: MutableList<PictureRun> = mutableListOf(), last: Box? = null): PictureQuestion? {
-        val blocks = PicturePrep.blocks(p, area).sortedByDescending { likely(it.box, it.lineHeight, area, answerTop) + if (last?.intersects(it.box) == true) 1.5f else 0f }.take(if (marked) 3 else 6)
+        deadline = System.nanoTime() + budgetMs * 1_000_000
+        val blocks = PicturePrep.blocks(p, area).sortedByDescending { likely(it.box, it.lineHeight, area, answerTop) + minOf(1.5f, PicturePrep.density(p, it.box, it.lineHeight) / 2f) + if (last?.intersects(it.box) == true) 1.5f else 0f }.take(if (marked) 3 else 6)
         val places = blocks.map { grow(it.box, it.lineHeight / 3, p) }.toMutableList()
         if (marked) places.add(0, area)
         var best: Pair<Box, List<Try>>? = null
         // Quick look at every place first. Only when nothing looks like a question, a closer look at the likely ones.
         val seen = HashMap<Box, MutableList<Try>>()
-        search@ for (looks in listOf(listOf(Look.HARD), listOf(Look.FADED, Look.THIN))) {
-            for (box in if (looks.size == 1) places else places.take(3)) {
-                for (look in looks) {
-                    val tries = seen.getOrPut(box) { mutableListOf() }
-                    val t = attempt(p, box, look, runs) ?: continue
-                    tries += t
-                    if (t.score < 0.25f && (t.score < 0f || tries.size < 2)) continue
-                    val all = settle(p, box, tries, runs)
-                    if (best == null || top(all).score > top(best.second).score) best = box to all
-                    if (top(all).score >= DONE) break@search
-                    break
-                }
-            }
-            if (best != null && top(best.second).score >= 0.6f) break
+        // The likeliest place gets two looks before the others get one.
+        val plan = places.take(1).flatMap { listOf(it to Look.HARD, it to Look.FADED) } + places.drop(1).map { it to Look.HARD } +
+            places.take(3).flatMap { listOf(it to Look.FADED, it to Look.THIN) }
+        val firstRound = places.size + 1
+        for ((step, next) in plan.withIndex()) {
+            if (step == firstRound && best != null && top(best.second).score >= 0.6f) break
+            val (box, look) = next
+            val tries = seen.getOrPut(box) { mutableListOf() }
+            if (tries.any { it.look == look }) continue
+            val t = attempt(p, box, look, runs) ?: continue
+            tries += t
+            if (t.score < 0.25f && (t.score < 0f || tries.size < 2)) continue
+            val all = settle(p, box, tries, runs)
+            if (best == null || top(all).score > top(best.second).score) best = box to all
+            if (top(all).score >= DONE) break
         }
         val (box, tries) = best ?: return null
         var winner = top(tries)
@@ -104,6 +113,7 @@ class PictureReader(private val parser: Parser, private val recognize: (Page) ->
 
     private fun attempt(p: Picture, box: Box, look: Look, runs: MutableList<PictureRun>): Try? {
         val start = System.nanoTime()
+        if (start > deadline) return null
         val page = PicturePrep.page(p, box, look) ?: return null
         val r = recognize(page)
         runs += PictureRun(look.name, box, r.text, r.confidence, (System.nanoTime() - start) / 1_000_000)

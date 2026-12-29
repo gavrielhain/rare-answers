@@ -277,15 +277,21 @@ class LiveService : AccessibilityService() {
                     val q = result.question
                     if (q != null) lastBox = q.box
                     ocrQuestion = q?.let { OcrHit(it.text, it.box, it.sure) }
-                    misses = if (q == null) misses + 1 else 0
+                    misses = if (q == null && !result.changing) misses + 1 else 0
+                    Log.i(TAG, "picture read: found=${q != null} changing=${result.changing} attempts=${result.runs.size} in ${SystemClock.uptimeMillis() - started} ms")
                     LiveHub.trace(
                         base.copy(
                             question = q?.text, raw = q?.raw, source = Source.SCREENSHOT, ocrMillis = SystemClock.uptimeMillis() - started,
                             ocr = result.runs.map { OcrRun(it.name, it.area, it.text, it.confidence, it.millis) }, ocrProblem = result.note,
                         ),
                     )
+                    if (result.changing) {
+                        lastOcrAt = 0 // Look again at once.
+                        return
+                    }
                 }
                 is OcrReader.Result.Failed -> {
+                    Log.w(TAG, "picture not read, secure=${result.secure}")
                     LiveHub.trace(base.copy(ocrProblem = result.reason))
                     if (result.secure) {
                         publish(ReadStatus.SCREENSHOT_BLOCKED, null, important, keyboard, Source.SCREENSHOT, 0)

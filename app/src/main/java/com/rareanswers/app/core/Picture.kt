@@ -245,6 +245,26 @@ object PicturePrep {
         return Page(nw, nh, out, singleLetter = true)
     }
 
+    /** How many color changes a row of [box] has for every line height of width. Letters are busy, buttons and drawings are not. */
+    fun density(p: Picture, box: Box, lineHeight: Int): Float {
+        val left = max(0, box.left)
+        val right = min(p.width, box.right)
+        var changes = 0
+        var rows = 0
+        for (k in 1..7) {
+            val y = (box.top + box.height * k / 8).coerceIn(0, p.height - 1)
+            var old = p.pixels[y * p.width + left]
+            var n = 0
+            for (x in left until right) {
+                val v = p.pixels[y * p.width + x]
+                val d = max(abs((v shr 16 and 255) - (old shr 16 and 255)), max(abs((v shr 8 and 255) - (old shr 8 and 255)), abs((v and 255) - (old and 255))))
+                if (d > 60) { n++; old = v }
+            }
+            if (n > 2) { changes += n; rows++ }
+        }
+        return if (rows == 0) 0f else changes.toFloat() / rows * lineHeight / max(1, right - left)
+    }
+
     /** The most common color. */
     private fun background(p: Picture, b: Box): Int {
         val count = IntArray(4096)

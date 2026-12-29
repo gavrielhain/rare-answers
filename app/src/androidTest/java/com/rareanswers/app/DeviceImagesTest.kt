@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rareanswers.app.core.Box
 import com.rareanswers.app.engine.PictureReader
+import com.rareanswers.app.engine.PictureRun
 import com.rareanswers.app.engine.Understanding
 import com.rareanswers.app.live.Recognizer
 import com.rareanswers.app.live.toPicture
@@ -29,7 +30,7 @@ class DeviceImagesTest {
         val engine = App.engine.value!!
         val recognizer = Recognizer(app)
         recognizer.prepare()
-        val reader = PictureReader(engine.parser, recognizer::recognize)
+        val reader = PictureReader(engine.parser, recognize = recognizer::recognize)
         val rows = assets.open("game/index.txt").bufferedReader().readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split(';').map(String::trim) }
         var read = 0
         var answered = 0
@@ -37,10 +38,12 @@ class DeviceImagesTest {
         for (r in rows) {
             val p = assets.open("game/${r[0]}").use(BitmapFactory::decodeStream).toPicture()
             val start = SystemClock.elapsedRealtime()
-            val q = reader.read(p, Box(0, 0, p.width, p.height), marked = false)
+            val runs = mutableListOf<PictureRun>()
+            val q = reader.read(p, Box(0, 0, p.width, p.height), marked = false, runs = runs)
             val set = q?.let { engine.ask(it.text) }
             val main = set?.takeIf { it.understanding.unknown.isEmpty() }?.let { engine.pick(it, 4, emptySet()) }?.main
             times += SystemClock.elapsedRealtime() - start
+            if (times.last() > 2000) Log.i(TAG, "slow ${r[0]} ${times.last()} ms: " + runs.joinToString { "${it.name} ${it.area.width}x${it.area.height} ${it.millis}" })
             val right = engine.ask(r[1])
             if (set != null && meaning(set.understanding) == meaning(right.understanding)) read++ else Log.i(TAG, "${r[0]}: ${r[1]} -> ${q?.text}")
             if (main != null && right.all.any { it.id == main.id }) answered++
@@ -49,6 +52,7 @@ class DeviceImagesTest {
         times.sort()
         Log.i(TAG, "RESULT pictures=${rows.size} understood=$read answered=$answered median=${times[times.size / 2]}ms worst=${times.last()}ms")
         assertTrue("understood $read of ${rows.size}", read * 100 >= rows.size * 90)
+        assertTrue("a picture took ${times.last()} ms", times.last() < 6000)
         assertTrue("answered $answered of ${rows.size}", answered * 100 >= rows.size * 90)
     }
 

@@ -20,6 +20,7 @@ import com.rareanswers.app.engine.Recognized
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.Executor
 import kotlin.coroutines.resume
@@ -90,7 +91,7 @@ class OcrReader(
 ) {
     sealed interface Result {
         /** [question] is null when the picture holds no question. */
-        data class Read(val question: PictureQuestion?, val runs: List<PictureRun>, val note: String?) : Result
+        data class Read(val question: PictureQuestion?, val runs: List<PictureRun>, val note: String?, val changing: Boolean = false) : Result
         data object Unchanged : Result
         data class Failed(val reason: String, val secure: Boolean) : Result
     }
@@ -105,7 +106,6 @@ class OcrReader(
     private class Watch(val box: Box, val print: IntArray, val around: Box, val aroundPrint: IntArray, val noisy: Boolean)
 
     private var watched: Watch? = null
-    private var restless: String? = null
     private var lastBox: Box? = null
 
     /** The picture of the browser window alone came out empty, so the whole screen is taken instead. */
@@ -135,7 +135,7 @@ class OcrReader(
         val inner = area.shift(-shot.dx, -shot.dy).clip(shot.picture)
         if (inner.width < 40 || inner.height < 20) return Result.Failed("אזור הקריאה קטן מדי", false)
         val runs = mutableListOf<PictureRun>()
-        val q = PictureReader(parser, recognizer::recognize)
+        val q = PictureReader(parser, recognize = recognizer::recognize)
             .read(shot.picture, inner, marked, answerTop?.minus(shot.dy), runs, lastBox?.shift(-shot.dx, -shot.dy))
         val moved = runs.map { it.copy(area = it.area.shift(shot.dx, shot.dy)) }
         val note = if (wholeScreen) "צילום של כל המסך" else null
@@ -152,14 +152,14 @@ class OcrReader(
         delay((SHOT_GAP_MS - (SystemClock.uptimeMillis() - takenAt)).coerceAtLeast(0))
         val again = screenshot(windowId, false) as? Shot.Ok
         val moving = again != null && !same(print(again, around), firstAround)
-        if (again != null && (!same(print(again, box), first) || moving && restless != q.text)) {
+        // Something moves next to the question: either more words of it, or a timer that has nothing to do with it.
+        val grew = moving && PictureReader(parser, 800, recognizer::recognize)
+            .read(again!!.picture, around.shift(-again.dx, -again.dy).clip(again.picture), marked = true)?.text != q.text
+        if (again != null && (!same(print(again, box), first) || grew)) {
             // Changed while it was being read: the next look will read it again.
             lastPrint = null
-            restless = q.text
-            return Result.Read(null, moved, "הטקסט עוד השתנה")
+            return Result.Read(null, moved, "הטקסט עוד השתנה", changing = true)
         }
-        restless = null
-        // The same words twice while something moves next to them: a timer or an animation, not new words.
         watched = Watch(box, first, around, firstAround, noisy = moving)
         lastBox = box
         return Result.Read(q.copy(box = box), moved, note)
@@ -220,6 +220,8 @@ class OcrReader(
         if (shot is Shot.Failed && shot.reason == TOO_SOON) {
             delay(SHOT_GAP_MS)
             shot = shoot(windowId, clean)
+        } else if (shot is Shot.Failed && shot.reason == NO_ANSWER) {
+            shot = shoot(windowId, clean)
         } else if (shot is Shot.Failed && !shot.secure && !wholeScreen) {
             wholeScreen = true
             shot = shoot(windowId, clean)
@@ -232,7 +234,7 @@ class OcrReader(
             // Only the browser window, so our own bubble is never in the picture.
             val r = Rect()
             service.windows.firstOrNull { it.id == windowId }?.getBoundsInScreen(r)
-            return suspendCancellableCoroutine { service.takeScreenshotOfWindow(windowId, direct, callback(it, r.left, r.top)) }
+            return take { service.takeScreenshotOfWindow(windowId, direct, callback(it, r.left, r.top)) }
         }
         val own = ownWindows()
         if (clean) {
@@ -240,7 +242,7 @@ class OcrReader(
             delay(80)
         }
         try {
-            val shot = suspendCancellableCoroutine { service.takeScreenshot(Display.DEFAULT_DISPLAY, direct, callback(it, 0, 0)) }
+            val shot = take { service.takeScreenshot(Display.DEFAULT_DISPLAY, direct, callback(it, 0, 0)) }
             // Our own words must not be read as the question.
             if (!clean && shot is Shot.Ok) own.forEach { cover(shot.picture, it) }
             return shot
@@ -248,6 +250,11 @@ class OcrReader(
             if (clean) hideOwn(false)
         }
     }
+
+    /** The system sometimes never answers; waiting for it forever would stop the reading. */
+    private suspend fun take(ask: (CancellableContinuation<Shot>) -> Unit): Shot =
+        withTimeoutOrNull(SHOT_WAIT_MS) { suspendCancellableCoroutine(ask) }
+            ?: Shot.Failed(NO_ANSWER, false).also { Log.w("RareAnswers", "screenshot: no answer from the system") }
 
     private fun cover(p: Picture, box: Box) {
         val b = box.clip(p)
@@ -280,6 +287,8 @@ class OcrReader(
     private companion object {
         val direct = Executor { it.run() }
         const val TOO_SOON = "מוקדם מדי"
+        const val NO_ANSWER = "המערכת לא החזירה צילום"
+        const val SHOT_WAIT_MS = 1500L
         const val PRINT_W = 90
         const val PRINT_H = 60
 
