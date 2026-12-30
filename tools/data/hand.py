@@ -73,11 +73,14 @@ RENAME = {
 
 # Items that Wikidata or a Wikipedia category puts in a class, but that are a wrong answer there.
 WRONG = {
+    "athlete": "צ'ארלס השלישי, מלך הממלכה המאוחדת|ג'סטין ביבר", "city": "באקה-ג'ת|ברטעה|תילה|יפו", "string_inst": "מיתר",
+    "kibbutz": "מעגל הקבוצות והקהילות השיתופיות", "book": "בית ספר|ישראל", "tree": "ארזית", "currency": "פים|ראזי",
+    "arab_town_il": "סלאמה", "whale": "מובי דיק",
     "judge_bible": "תקופת השופטים",
     "holiday": "ספר התודעה", "prayer": "מסכת ברכות", "bible_place": "קסר אל-יהוד|קובור בני אסראאיל",
     "jewish_item": "הכותל המערבי|ברית מילה", "roman_god": "פאן", "norse_god": "אסיר|ואניר",
     "myth_creature": "הרקולס|קרונוס", "disney": "מיקי מאוס: כייף של בית",
-    "athlete": "צ'ארלס השלישי, מלך הממלכה המאוחדת", "martial_art": "הפקידו|קאטה|ספורט לחימה",
+    "martial_art": "הפקידו|קאטה|ספורט לחימה",
     "fashion": "הוט קוטור", "shoe_brand": "בריל", "motorcycle": "מוטוקרוס|מרוץ אופנועים",
     "computer_part": "תקליט", "car_model": "סימנס ויאג'ו לייט", "color": "ראיית צבעים|צבעים במקרא",
     "clothing": "הוט קוטור|קוד לבוש|לבוש מסורתי ביישוב הישן", "shoe": "אגלט|רגליים יחפות|תליית נעליים|מדרס",

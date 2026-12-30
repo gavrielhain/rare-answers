@@ -346,9 +346,9 @@ class OverlayController(
         const val HANDLE_DP = 38
 
         fun heightDp(size: PanelSize) = when (size) {
-            PanelSize.FULL -> 312
-            PanelSize.COMPACT -> 174
-            PanelSize.SMALL -> 126
+            PanelSize.FULL -> 332
+            PanelSize.COMPACT -> 194
+            PanelSize.SMALL -> 146
             PanelSize.MINI -> 62
         }
     }

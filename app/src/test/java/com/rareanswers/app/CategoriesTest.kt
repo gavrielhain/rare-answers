@@ -56,7 +56,7 @@ class CategoriesTest {
         for (q in listOf("תנו שם של בלהבלה", "תנו שם של מדיגח", "קשקוש גמור לחלוטין", "תנו שם של משהו ששימח אותך השבוע")) {
             val u = engine.parser.parse(q)
             println("$q -> ${u.suggestions.map { it.name }}")
-            if (!u.understood) assertEquals(q, 3, u.suggestions.size)
+            if (!u.understood) assertEquals(q, 4, u.suggestions.size)
         }
     }
 }

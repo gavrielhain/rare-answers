@@ -1,5 +1,7 @@
 package com.rareanswers.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rareanswers.app.App
+import com.rareanswers.app.data.UnclearStore
 import com.rareanswers.app.live.BeltPicker
 
 @Composable
@@ -37,6 +40,8 @@ fun LearningScreen() {
     val learning by App.learning.learning.collectAsState()
     val played by App.session.played.collectAsState()
     val engine by App.engine.collectAsState()
+    val unclear by App.unclear.questions.collectAsState()
+    val phrases by App.learning.phrases.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
     fun say(text: String) = Toast.makeText(c, text, Toast.LENGTH_LONG).show()
 
@@ -49,7 +54,7 @@ fun LearningScreen() {
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val count = runCatching { App.learning.import(c.contentResolver.openInputStream(uri)!!.use { it.reader().readText() }) }.getOrNull()
-            say(if (count == null) "זה לא קובץ של תשובה נדירה" else "נוספו $count סימונים")
+            say(if (count == null) "זה לא קובץ של תשובה נדירה" else "נוספו $count סימונים וניסוחים")
         }
     }
     val names = remember(engine) { engine?.parser?.categories?.associate { it.key to it.name }.orEmpty() }
@@ -60,9 +65,53 @@ fun LearningScreen() {
                 Text("למידה", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("סמנו מה התקבל ואיזו חגורה הופיעה. תשובות שנדחו לא יוצעו שוב, והדירוג מתקן את עצמו.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ export.launch("rare-answers.json") }, enabled = learning.marks.isNotEmpty()) { Text("ייצוא") }
+                    Button({ export.launch("rare-answers.json") }, enabled = learning.marks.isNotEmpty() || phrases.isNotEmpty()) { Text("ייצוא") }
                     OutlinedButton({ import.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("ייבוא") }
                     if (learning.marks.isNotEmpty()) TextButton({ confirmClear = true }) { Text("מחיקת הכול") }
+                }
+            }
+        }
+        item {
+            Card {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("שאלות שלא הובנו (${unclear.size})", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (unclear.isEmpty()) "כשהאפליקציה לא תבין שאלה, היא תופיע כאן." else
+                            "הרשימה נשמרת רק בטלפון. העתיקו אותה ושלחו כדי שהשאלות האלה יתווספו.",
+                    )
+                    if (unclear.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button({
+                                c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("questions", UnclearStore.asText(unclear)))
+                                say("כל השאלות הועתקו")
+                            }) { Text("העתקת כולן") }
+                            TextButton({ App.unclear.clear() }) { Text("ניקוי הרשימה") }
+                        }
+                    }
+                }
+            }
+        }
+        items(unclear.reversed()) { u ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(u.question, fontWeight = FontWeight.Bold)
+                    val detail = listOfNotNull(
+                        if (u.missing) "הקטגוריה חסרה במאגר" else u.unknown.takeIf { it.isNotEmpty() }?.let { "לא הובן: $it" }, u.picked?.let { "בחרת: $it" },
+                    ).joinToString(" · ")
+                    if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton({ App.unclear.remove(u) }) { Text("מחיקה") }
+            }
+        }
+        if (phrases.isNotEmpty()) {
+            item { Text("ניסוחים שלימדתם (${phrases.size})", style = MaterialTheme.typography.titleLarge) }
+            items(phrases.entries.toList().reversed()) { (phrase, key) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(phrase, fontWeight = FontWeight.Bold)
+                        Text(names[key] ?: key, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton({ App.learning.forget(phrase) }) { Text("מחיקה") }
                 }
             }
         }

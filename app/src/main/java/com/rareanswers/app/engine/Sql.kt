@@ -10,4 +10,5 @@ interface Row {
     fun string(i: Int): String
     fun isNull(i: Int): Boolean
     fun intOrNull(i: Int): Int? = if (isNull(i)) null else int(i)
+    fun stringOrNull(i: Int): String? = if (isNull(i)) null else string(i)
 }

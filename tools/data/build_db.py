@@ -8,7 +8,8 @@ categories that came out suspiciously small.
 import collections, gzip, hashlib, math, os, re, sqlite3, sys, zlib
 from categories import CATS
 from common import RAW, load, normalize
-from extra import EXTRA
+from extra import EXTRA, EXTRA_MORE, MORE_FACETS
+from synonyms import phrasings
 from hand import HAND, RENAME, WRONG
 
 HEB = re.compile("[א-ת]")
@@ -77,6 +78,8 @@ DEMONYMS = {
     "צ'ילה": "צילאני|צילאנית", "פרו": "פרואני|פרואנית", "דרום קוריאה": "קוריאני|קוריאנית|דרום קוריאני|דרום קוריאנית|קוריאה הדרומית", "צפון קוריאה": "צפון קוריאני|צפון קוריאנית|קוריאה הצפונית", "אתיופיה": "אתיופי|אתיופית", "מרוקו": "מרוקאי|מרוקאית|מרוקאים|מרוקני", "תאילנד": "תאילנדי|תאילנדית|תאי", "וייטנאם": "וייטנאמי|וייטנאמית",
     "דרום אפריקה": "דרום אפריקאי|דרום אפריקאית|דרום אפריקני", "ג'מייקה": "גמייקני|גמייקנית", "קובה": "קובני|קובנית", "ניגריה": "ניגרי|ניגרית", "קניה": "קנייתי|קנייתית|קניה", "ניו זילנד": "ניו זילנדי|ניו זילנדית", "איחוד האמירויות הערביות": "איחוד האמירויות|האמירויות|אמירויות|אמירתי", "ערב הסעודית": "סעודי|סעודית|סעודיה"}
 # Parts of the United Kingdom, which play and compete on their own.
+# The name of a city is also used for the larger area around it: the Tower Bridge is "in London".
+SAME_PLACE = {"Q23306": "Q84", "Q18288160": "Q220", "Q3940419": "Q220"}
 UK_PARTS = {"Q21": "אנגליה|אנגלי|אנגלית|אנגלים|אנגליות", "Q22": "סקוטלנד|סקוטי|סקוטית|סקוטים|סקוטיות",
             "Q25": "ויילס|וויילס|ולשי|ולשית|ולשים|ולשיות|וולשי|וולשית|וולשים", "Q26": "צפון אירלנד|צפון אירי|צפון אירית|צפון אירים"}
 
@@ -240,10 +243,20 @@ BIG_RANKS = set("Q37517 Q36602 Q38348 Q36732 Q5867959 Q2889003 Q713623 Q5867051 
 
 
 EXTRA_OF = collections.defaultdict(list)
-for _keys, _names in EXTRA.items():
+for _keys, _names in [*EXTRA.items(), *EXTRA_MORE.items()]:
     for _k in _keys.split():
         EXTRA_OF[_k] += _names.split("|")
 MORE_NAMES = collections.defaultdict(set)
+# Things whose name is not translated: "Abbey Road". Elsewhere a name without Hebrew letters is left out.
+LATIN_OK = set("song album band rock_band pop_band software app website video_game clothing_chain fashion social".split())
+# The kind of thing, when it is written before the name but is not a part of it.
+SHORT = {"tractate": "מסכת ", "plague": "מכת ", "parasha": "פרשת ", "tribe": "שבט ", "street": "(רחוב|שדרות|שדרת) ", "street_il": "(רחוב|שדרות|שדרת) "}
+# A general category that must hold everything in the special ones.
+CONTAINS = {"town_il": "city_il kibbutz moshav moshava local_council arab_town_il settlement"}
+# Wikipedia describes a lion as "a big cat", not as "a mammal": here one source is enough, and the answer is only marked as less sure.
+ONE_SOURCE = set("mammal bird fish reptile feline butterfly dinosaur amphibian turtle whale tree flower plant arab_town_il bible_person "
+                 "goalkeeper striker defender midfielder football_club board_game card_game string_inst currency orchestra phone "
+                 "animated cake tank waterfall disaster moon".split())
 
 FILMS = {"Q11424", "Q5398426", "Q7725634", "Q571", "Q482994", "Q7366"}  # film, series, book, album, song
 
@@ -540,6 +553,12 @@ def main():
         names = {}
         for q in ids:
             n = shown.get(q) or hebrew_name(d, q)
+            if not n and c["key"] in LATIN_OK:
+                n = shown[q] = PAREN.sub("", d.items[q][0]).strip()
+            head = SHORT.get(c["key"])
+            if n and head and re.match(head, n) and len(n) - re.match(head, n).end() > 1:
+                MORE_NAMES[q].add(n)  # A portion that starts with נ is "נח", not "פרשת נח". Both spellings stay known.
+                n = shown[q] = n[re.match(head, n).end():]
             if n:
                 names[q] = n
         # One entry per name: the best known item wins.
@@ -557,7 +576,11 @@ def main():
         if agree:
             ids &= seen | set(shown)
         elif share >= 0.35 and len(sure) >= 60:
-            ids &= sure  # Enough answers that both sources agree on.
+            # Enough answers that both sources agree on.
+            lost = sorted(ids - sure, key=lambda q: -views[q])
+            notes.append(f"  dropped {len(lost)}: " + "; ".join(names[q] for q in lost[:25]))
+            if c["key"] not in ONE_SOURCE:
+                ids &= sure
         strong_of[c["key"]] = sure & ids
         chosen[c["key"]] = ids
         shown_as.update({q: names[q] for q in ids if q in shown})
@@ -568,6 +591,13 @@ def main():
         report += notes
         if len(ids) < 5:
             print("SMALL", c["key"], len(ids))
+    for key, parts in CONTAINS.items():
+        for part in parts.split():
+            chosen[key] |= chosen[part]
+            strong_of[key] |= strong_of[part]
+    if "--choose" in sys.argv:
+        open(report_path, "w").write("\n".join(report))
+        return
     if report_path:
         open(report_path, "w").write("\n".join(report))
 
@@ -661,6 +691,7 @@ def main():
                     if x not in seen and x not in d.countries:
                         seen.add(x)
                         todo.append(x)
+            seen |= {SAME_PLACE[x] for x in seen if x in SAME_PLACE}
             for x in seen:
                 add("region", x, q)
                 for n in areas.get(x, ()):
@@ -706,6 +737,32 @@ def main():
                        ("כחולים", "Q1088"), ("אדומים", "Q3142"), ("ירוקים", "Q3133")):
         for q in d.cat(f"פרחים {color} בארץ ישראל") & used:
             add("color", qid, q)
+
+    # Which regional council a village belongs to: Wikidata knows only some of them.
+    council = {d.items[q][0]: q for q in chosen["regional_council"]}
+    for q in used:
+        for c in d.items[q][3]:
+            if c.startswith("מועצה_אזורית_") and (x := council.get(c.replace("_", " "))) and "Q801" in d.p("P17").get(q, ()):
+                add("region", x, q)
+    # "The Eastern Front" is a part of the second world war, so its battles are too.
+    whole = d.p("P361")
+    for q in used:
+        seen, todo = set(), list(whole.get(q, ()))
+        while todo and len(seen) < 12:
+            x = todo.pop()
+            if x not in seen:
+                seen.add(x)
+                todo += whole.get(x, ())
+        for x in seen:
+            add("partof", x, q)
+    for n, ((kind, names), titles) in enumerate(MORE_FACETS.items()):
+        group_ids[-(1000 + n)] = names
+        for t in titles.split("|"):
+            q = d.find(t)[1]
+            if q and q in used:
+                fac[(KINDS[kind], -(1000 + n))].add(q)
+            else:
+                print("more facets: not in the database:", names.split("|")[0], t)
 
     # --- names of facet values ---
     value_names = collections.defaultdict(set)
@@ -758,6 +815,8 @@ def main():
                 continue
             if len(m) > 1 and HEB.search(m) or m.isalnum() and len(m) > 1:
                 rows_name.add((m, kind, value))
+                if kind == KINDS["office"] and re.match("(ה?שר|סגן שר) ", m):  # "שר החינוך של ישראל" is asked as "שר החינוך".
+                    rows_name.add((re.sub(" (הישראלי|של ישראל|ישראל|בממשלת ישראל)$", "", m), kind, value))
     # "ורדי" alone means the best known Verdi among the composers.
     for (k, last), (_, value) in famous.items():
         rows_name.add((normalize(last), KINDS[k], value))
@@ -784,7 +843,8 @@ def write(path, d, chosen, strong_of, shown_as, fac, rows_name, aliases, views, 
       gender INTEGER, birth INTEGER, death INTEGER, year INTEGER, population INTEGER, size REAL);
     CREATE TABLE category(id INTEGER PRIMARY KEY, key TEXT NOT NULL, name TEXT NOT NULL, grp TEXT NOT NULL, size INTEGER NOT NULL,
       classes TEXT NOT NULL);
-    CREATE TABLE cat_name(norm TEXT NOT NULL, cat INTEGER NOT NULL, gender INTEGER, PRIMARY KEY(norm, cat)) WITHOUT ROWID;
+    CREATE TABLE cat_name(norm TEXT NOT NULL, cat INTEGER NOT NULL, gender INTEGER, doubtful INTEGER NOT NULL, adds TEXT,
+      PRIMARY KEY(norm, cat)) WITHOUT ROWID;
     CREATE TABLE member(cat INTEGER NOT NULL, item INTEGER NOT NULL, sure INTEGER NOT NULL, PRIMARY KEY(cat, item)) WITHOUT ROWID;
     CREATE TABLE facet(kind INTEGER NOT NULL, value INTEGER NOT NULL, item INTEGER NOT NULL, PRIMARY KEY(kind, value, item)) WITHOUT ROWID;
     CREATE TABLE facet_name(norm TEXT NOT NULL, kind INTEGER NOT NULL, value INTEGER NOT NULL, PRIMARY KEY(norm, kind, value)) WITHOUT ROWID;
@@ -821,13 +881,13 @@ def write(path, d, chosen, strong_of, shown_as, fac, rows_name, aliases, views, 
         classes = " ".join(("P106:" + x for x in r["occ"].split()) if "occ" in r else ("P31:" + x for x in r.get("inst", "").split()))
         db.execute("INSERT INTO category VALUES(?,?,?,?,?,?)",
                    (n, c["key"], c["names"][0].split("=")[0], c["group"], len(chosen[c["key"]]), classes))
-        for x in c["names"]:
-            text, _, flt = x.partition("=")
+        women = any(x.endswith("=gender:f") for x in c["names"])
+        for text, flt, doubtful in phrasings(c):
             gender = {"gender:f": 2, "gender:m": 1}.get(flt)
-            head = text.split()[0]
-            if not flt and any(x.endswith("=gender:f") for x in c["names"]) and not re.search("(ים|ות|[^א]י)$", head):
+            if not flt and women and not re.search("(ים|ות|[^א]י)$", text.split()[0]):
                 gender = 1  # "סופר" is a man; "סופרים" can be anyone.
-            db.execute("INSERT OR IGNORE INTO cat_name VALUES(?,?,?)", (normalize(text), n, gender))
+            db.execute("INSERT OR IGNORE INTO cat_name VALUES(?,?,?,?,?)",
+                       (normalize(text), n, gender, int(doubtful), flt if flt and gender is None else None))
         db.executemany("INSERT INTO member VALUES(?,?,?)",
                        sorted((n, int(q[1:]), int(q in strong_of[c["key"]])) for q in chosen[c["key"]]))
     db.executemany("INSERT INTO facet VALUES(?,?,?)", sorted((k, v, int(q[1:])) for (k, v), qs in fac.items() for q in qs))
@@ -837,7 +897,7 @@ def write(path, d, chosen, strong_of, shown_as, fac, rows_name, aliases, views, 
         names = {shown_as.get(q) or hebrew_name(d, q), PAREN.sub("", d.items[q][0]), *d.items[q][2][:10], *aliases.get(q, ())[:6], *MORE_NAMES.get(q, ())}
         for n in names:
             m = normalize(PAREN.sub("", n))
-            if m and max(m) < "\uffff":  # Android and Java see two characters beyond that.
+            if m and max(m) < "\uffff" and "\u0307" not in m:  # A Turkish capital İ becomes two characters here only. Android and Java see two characters beyond that.
                 al.add((m, int(q[1:])))
     db.executemany("INSERT INTO alias VALUES(?,?)", sorted(al))
     db.execute("INSERT INTO meta VALUES('created', date('now'))")

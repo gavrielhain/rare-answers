@@ -94,7 +94,7 @@ fun PanelUi(c: OverlayController) = AppTheme {
                 PanelSize.MINI -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Main(st, reading, old, copied, 20, fade, copy, small = true)
-                        QuestionLine(c, reading, 16)
+                        if (st.understanding?.title.isNullOrEmpty()) QuestionLine(c, reading, 16) else UnderstoodLine(st)
                     }
                     if (st.main != null) {
                         SmallAction("העתקה", copy)
@@ -112,8 +112,9 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         SmallAction("✕", c::closePanel)
                     }
                     QuestionLine(c, reading, 26)
+                    UnderstoodLine(st)
                     if (st.main != null) {
-                        if (st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
+                        if (st.buttons.isEmpty()) Others(st.others) else Suggestions(c, st)
                         Actions(copy)
                     } else {
                         Suggestions(c, st)
@@ -127,7 +128,8 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         SmallAction("✕", c::closePanel)
                     }
                     QuestionLine(c, reading, 26)
-                    if (st.main != null && st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
+                    UnderstoodLine(st)
+                    if (st.main != null && st.buttons.isEmpty()) Others(st.others) else Suggestions(c, st)
                 }
 
                 PanelSize.FULL -> {
@@ -137,11 +139,12 @@ fun PanelUi(c: OverlayController) = AppTheme {
                         return@Column
                     }
                     QuestionLine(c, reading, 28)
+                    UnderstoodLine(st)
                     Row(Modifier.height(58.dp), verticalAlignment = Alignment.CenterVertically) {
                         Main(st, reading, old, copied, 28, fade.weight(1f), copy)
                     }
                     // An unclear question shows its possible meanings until one is picked.
-                    if (st.main != null && st.understanding?.suggestions.isNullOrEmpty()) Others(st.others) else Suggestions(c, st)
+                    if (st.main != null && st.buttons.isEmpty()) Others(st.others) else Suggestions(c, st)
                     RaritySelector(rarity) { App.session.setLevel(it) }
                     if (st.main != null) {
                         Actions(copy)
@@ -160,7 +163,7 @@ private fun Header(c: OverlayController, reading: Reading, st: PanelState, onMor
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            st.understanding?.title?.takeIf { it.isNotEmpty() && st.question != null } ?: statusText(reading),
+            statusText(reading),
             Modifier.weight(1f), fontSize = 13.sp, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp,
         )
         SmallAction("קרא שוב", c::reread)
@@ -192,6 +195,28 @@ private fun QuestionLine(c: OverlayController, reading: Reading, height: Int) {
     }
 }
 
+/** What was understood and what was not. A tap offers other categories. */
+@Composable
+private fun UnderstoodLine(st: PanelState) {
+    val u = st.understanding
+    Row(
+        Modifier.fillMaxWidth().height(20.dp).clickable(enabled = u != null) { App.session.reconsider() }.padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (u == null) return@Row
+        val unknown = u.unknown.joinToString(" ")
+        val known = u.category != null || u.base != null
+        if (known) Text(u.title, Modifier.weight(1f, fill = false), fontSize = 12.sp, lineHeight = 14.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (unknown.isNotEmpty()) {
+            Text(
+                "לא הבנתי: $unknown", Modifier.weight(1f, fill = false), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFB3261E), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (known && st.options.isEmpty()) Text("זו לא הקטגוריה?", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+    }
+}
+
 /** The level of the answer and the chosen one, always both. */
 fun levelText(answer: Int, chosen: Int) =
     if (answer == chosen) "רמה $answer מתוך 7, כמו שבחרת" else "רמה $answer מתוך 7 (בחרת $chosen)"
@@ -208,7 +233,9 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
             st.question == null -> statusText(reading)
             st.understanding == null -> statusText(reading)
             st.exhausted -> "כל התשובות המתאימות כבר היו במשחק הזה"
-            st.understanding.unknown.isNotEmpty() -> "לא הבנתי: \"${st.understanding.unknown.joinToString(" ")}\""
+            st.understanding.missing -> "הקטגוריה הזאת חסרה במאגר. השאלה נשמרה ברשימה"
+            st.understanding.category == null && st.buttons.isNotEmpty() -> "לא בטוח מה השאלה. בחרו:"
+            st.understanding.unknown.isNotEmpty() -> "חלק מהשאלה לא הובן. לחיצה על הקטגוריה תציג תשובות בלי החלק הזה"
             else -> "אין תשובה מאומתת"
         }
         Text(text, modifier.padding(horizontal = 4.dp), fontWeight = FontWeight.SemiBold, fontSize = (if (small) 15 else 17).sp, maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis)
@@ -227,7 +254,6 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
                     if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null,
                     levelText(main.level, chosen), confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
                     if (main.live) "מהאינטרנט" else null,
-                    st.understanding?.unknown?.takeIf { it.isNotEmpty() }?.let { "לא נבדק: ${it.joinToString(" ")}" },
                 ).joinToString(" · "),
                 fontSize = 12.sp, lineHeight = 14.sp, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -258,25 +284,25 @@ private fun Others(list: List<Answer>) {
 
 @Composable
 private fun Suggestions(c: OverlayController, st: PanelState) {
-    val list = st.understanding?.suggestions.orEmpty()
+    val list = st.buttons
     Row(Modifier.fillMaxWidth().height(38.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (list.isEmpty()) {
             if (st.question != null && !st.searching) Pill("הקלדת השאלה") { c.setTyping(true) }
         } else {
-            list.forEach { cat -> Pill(cat.name) { App.session.choose(cat) } }
+            list.forEach { cat -> Pill(cat.name, small = true) { App.session.choose(cat) } }
         }
     }
 }
 
 @Composable
-private fun RowScope.Pill(label: String, onClick: () -> Unit) {
+private fun RowScope.Pill(label: String, small: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.primaryContainer)
             .clickable(onClick = onClick).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label, fontSize = 14.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            label, fontSize = (if (small) 13 else 14).sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onPrimaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -288,7 +314,7 @@ private fun Actions(onCopy: () -> Unit) {
         Pill("אחרת") { App.session.another() }
         Pill("נדיר יותר") { App.session.rarer() }
         Pill("בטוח יותר") { App.session.safer() }
-        Pill("העתקה", onCopy)
+        Pill("העתקה", onClick = onCopy)
     }
 }
 
@@ -347,8 +373,8 @@ private fun More(c: OverlayController, reading: Reading, onDone: () -> Unit) {
         Pill("משחק חדש") { App.session.newMatch(); onDone() }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Pill("כיבוי הבועה", c::turnOff)
-        Pill("חזרה", onDone)
+        Pill("כיבוי הבועה", onClick = c::turnOff)
+        Pill("חזרה", onClick = onDone)
     }
 }
 

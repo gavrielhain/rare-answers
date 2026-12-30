@@ -22,8 +22,8 @@ android {
         versionCode = run
         versionName = "1.0.$run"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // arm64 for phones, x86_64 for the CI emulator.
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // arm64 for phones. The CI emulator needs x86_64, which would make the download much larger.
+        ndk { abiFilters += if (providers.gradleProperty("emulator").isPresent) "x86_64" else "arm64-v8a" }
     }
 
     signingConfigs {
@@ -56,8 +56,11 @@ android {
 
     androidResources {
         // Read through file descriptors, so they must stay uncompressed.
-        noCompress += listOf("traineddata")
+        noCompress += listOf("traineddata", "onnx", "bin")
     }
+
+    // The libraries are large, and compressed they make the download 30 MB smaller.
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildFeatures {
         compose = true
@@ -78,6 +81,7 @@ android {
 
     testOptions.unitTests.all {
         it.inputs.file("src/main/assets/answers.db")
+        it.inputs.dir("src/main/assets/model")
         it.maxHeapSize = "2g"
         it.testLogging { showStandardStreams = true }
     }
@@ -93,10 +97,12 @@ dependencies {
     implementation(libs.savedstate)
     implementation(libs.coroutines.android)
     implementation(libs.tesseract)
+    implementation(libs.onnxruntime.android)
 
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext)
     testImplementation(libs.junit)
     testImplementation(libs.sqlite.jdbc)
     testImplementation(libs.json)
+    testImplementation(libs.onnxruntime.jvm)
 }

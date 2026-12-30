@@ -32,7 +32,12 @@ data class PanelState(
     val usedCount: Int = 0,
     /** The chosen level when it has no answer and the nearest level is shown instead. */
     val missingLevel: Int? = null,
-)
+    /** Other categories to pick from, after the user asked to replace the one that was understood. */
+    val options: List<Category> = emptyList(),
+) {
+    /** The categories to show as buttons. */
+    val buttons: List<Category> get() = options.ifEmpty { understanding?.suggestions.orEmpty() }
+}
 
 /** An answer offered earlier in this match, so that it can be marked later. Memory only. */
 data class Played(val category: String, val title: String, val answer: Answer, val mark: Mark? = null)
@@ -55,7 +60,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
     private var lastActivity = 0L
     private var job: Job? = null
 
-    /** The user chose the category by hand, so partly understood questions are answered with a warning. */
+    /** The user chose the category by hand just now, so partly understood questions are answered with a warning. */
     private var byHand = false
 
     /** The level that "another" stays at: the chosen one, until "rarer", "safer" or an alternative moves it. */
@@ -77,15 +82,35 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
     }
 
     /** Recognition may spell the same question a little differently the next time. */
-    fun sameMeaning(question: String): Boolean {
+    suspend fun sameMeaning(question: String): Boolean {
         val now = _state.value.understanding?.takeIf { it.understood } ?: return false
-        val next = engine?.parser?.parse(question) ?: return false
-        return next.understood && next.category == now.category && next.base == now.base && next.filters.toSet() == now.filters.toSet()
+        val e = engine ?: return false
+        val next = withContext(Dispatchers.Default) { e.parser.parse(question) }
+        return next.sameAs(now)
     }
 
-    /** The user picked what the question is about. */
+    /** Shows the closest other categories, when the one that was understood is wrong. */
+    fun reconsider() {
+        val st = _state.value
+        val e = engine ?: return
+        if (st.options.isNotEmpty()) {
+            _state.value = st.copy(options = emptyList())
+            return
+        }
+        val q = st.question ?: return
+        scope.launch {
+            val list = withContext(Dispatchers.Default) { e.parser.closest(q, st.understanding?.category) }
+            if (_state.value.question == q) _state.value = _state.value.copy(options = list)
+        }
+    }
+
+    /** The user picked what the question is about. The phrasing is remembered for good. */
     fun choose(category: Category) {
         val q = _state.value.question ?: return
+        scope.launch(Dispatchers.IO) {
+            App.unclear.picked(q, category.name)
+            App.learning.learn((engine ?: return@launch).parser.phrases(q, category), category.key)
+        }
         byHand = true
         start(q) { it.parser.parseAs(q, category) }
     }
@@ -100,6 +125,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
             val local = withContext(Dispatchers.Default) { e.answers(parse(e)) }
             set = local
             val u = local.understanding
+            if (!u.understood && !byHand) launch(Dispatchers.IO) { App.unclear.add(u) }
             show(App.prefs.rarity.value)
             if (_state.value.main != null || !App.prefs.online.value) return@launch
             _state.value = _state.value.copy(searching = true)
@@ -114,7 +140,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
         val s = set ?: return
         target = level
         // Words that were not understood make every answer a guess, so none is presented as an answer.
-        val guess = s.understanding.unknown.isNotEmpty() && s.all.none { it.live } && !byHand
+        val guess = s.understanding.unknown.isNotEmpty() && s.all.none { it.live } && !byHand && !s.understanding.chosen
         val pick = if (guess) null else {
             engine?.pick(s, level, used + skipped)
         }

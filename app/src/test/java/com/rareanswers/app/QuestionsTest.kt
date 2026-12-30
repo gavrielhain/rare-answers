@@ -22,7 +22,8 @@ class QuestionsTest {
         is Filter.Size -> "Size"
         is Filter.Gender -> "Gender:${f.value}"
         is Filter.Alive -> "Alive:${if (f.value) 1 else 0}"
-        is Filter.Facet -> (if (f.negate) "!" else "") + (kinds[f.values.first().first] ?: "kind${f.values.first().first}")
+        is Filter.Not -> "Not"
+            is Filter.Facet -> (if (f.negate) "!" else "") + (kinds[f.values.first().first] ?: "kind${f.values.first().first}")
     }
 
     private fun problem(u: Understanding, category: String, filters: String): String? {

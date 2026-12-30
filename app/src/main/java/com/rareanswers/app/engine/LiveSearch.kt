@@ -44,7 +44,7 @@ class LiveSearch(private val fetch: (url: String, millis: Int) -> String = ::htt
             // People carry the exact occupation; the full class tree would be too slow for them.
             val kind = if (p == "P106") "?i wdt:P106 wd:$q ." else "?i wdt:P31/wdt:P279* wd:$q ."
             val query = "SELECT DISTINCT ?i ?l ?s WHERE { $kind $conditions $gender ?i rdfs:label ?l . " +
-                "FILTER(LANG(?l) = \"he\") ?i wikibase:sitelinks ?s } ORDER BY DESC(?s) LIMIT 300"
+                "FILTER(LANG(?l) = \"he\") ?i wikibase:sitelinks ?s } ORDER BY DESC(?s) LIMIT 3000"
             thread(isDaemon = true) {
                 runCatching {
                     val json = fetch("https://query.wikidata.org/sparql?format=json&query=" + enc(query), left())

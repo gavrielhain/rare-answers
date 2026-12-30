@@ -34,18 +34,35 @@ object Kind {
     const val COLOR = 20
     const val MATERIAL = 21
     const val INSTRUMENT = 22
+    const val RELIGION = 23
+    const val FIELD = 24
     const val LEAGUE = 25
+    const val CONSTELLATION = 26
     const val NETWORK = 27
     const val BIRTHPLACE = 28
     const val PARTY = 29
+    const val CONFLICT = 30
     const val TYPE = 31
+    const val PARTOF = 32
     const val WORK = 33
+    const val SETTING = 34
+    const val CAPITALOF = 35
     const val OFFICE = 36
+    const val INDUSTRY = 37
+    const val PLATFORM = 38
     const val FOUNDER = 39
+    const val RANGE = 40
+    const val MOUTH = 41
+    const val ETHNIC = 42
     const val LABEL = 43
     const val GROUP = 44
+    const val DISCOVERER = 45
+    const val PARTICIPANT = 46
     const val MEMBER = 47
     const val BORDER = 48
+
+    /** The kinds that phrases of the synonym table use, such as "genre:קומדיה". */
+    val byName = mapOf("country" to COUNTRY, "continent" to CONTINENT, "genre" to GENRE, "color" to COLOR, "type" to TYPE, "occupation" to OCCUPATION)
 }
 
 enum class YearField { MADE, BIRTH, DEATH, ACTIVE }
@@ -114,6 +131,11 @@ sealed interface Filter {
     data class Facet(val text: String, val values: List<Pair<Int, Int>>, val negate: Boolean = false) : Filter {
         override val label get() = if (negate) "לא $text" else text
     }
+
+    /** Everything but this answer: "שאינה פריז". */
+    data class Not(val text: String, val items: Set<Int>) : Filter {
+        override val label get() = "לא $text"
+    }
 }
 
 data class Understanding(
@@ -126,8 +148,19 @@ data class Understanding(
     val unknown: List<String>,
     val coverage: Float,
     val suggestions: List<Category>,
+    /** The user chose the category, now or earlier for the same question. */
+    val chosen: Boolean = false,
+    /** The question is about something that the database has no category for. */
+    val missing: Boolean = false,
 ) {
     val understood get() = (category != null || base != null) && unknown.isEmpty()
+
+    /** True when both ask for the same answers, even if the words differ. */
+    fun sameAs(o: Understanding): Boolean {
+        fun key(f: Filter): Any = if (f is Filter.Facet) f.values.toSet() to f.negate else f
+        return understood && o.understood && category == o.category && base?.values == o.base?.values && filters.mapTo(HashSet(), ::key) == o.filters.mapTo(HashSet(), ::key)
+    }
+
     val title: String
         get() = (listOfNotNull(category?.name ?: base?.text) + filters.map { it.label }).joinToString(" · ")
 }

@@ -57,6 +57,7 @@ fun CheckScreen() {
     val database by App.database.collectAsState()
     val engine by App.engine.collectAsState()
     val traces by LiveHub.traces.collectAsState()
+    val model by App.model.collectAsState()
     val imageCheck by LiveHub.imageCheck.collectAsState()
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -77,6 +78,7 @@ fun CheckScreen() {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val counts = engine?.let { "${it.parser.categories.size} קטגוריות, ${"%,d".format(it.itemCount)} תשובות" }
                 Check("מאגר התשובות", database == true, counts ?: if (database == false) "לא נפתח" else "נטען...")
+                Check("מודל ההבנה", model == true, if (model == false) "לא נטען, ההבנה חלקית" else if (model == null) "נטען..." else null)
                 Check("שירות הנגישות", connected, if (connected) "מחובר" else if (Setup.accessibilityOn(c)) "מופעל אבל לא מחובר" else "כבוי")
                 Check("הצגה מעל אפליקציות", Setup.canOverlay(c), null)
                 Check("ללא הגבלת סוללה", Setup.batteryFree(c), null)

@@ -19,7 +19,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.4"
-      - run: gradle assembleRelease
+      - run: gradle assembleRelease -Pemulator
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -57,7 +57,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.4"
-      - run: gradle assembleDebug assembleDebugAndroidTest
+      - run: gradle assembleMeasured assembleMeasuredAndroidTest -Pmeasured -Pemulator
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -78,4 +78,4 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c
-            gradle connectedMeasuredAndroidTest -Pmeasured --stacktrace; R=$?; adb logcat -d -s DeviceImages:* AndroidRuntime:E; exit $R
+            gradle connectedMeasuredAndroidTest -Pmeasured -Pemulator --stacktrace; R=$?; adb logcat -d -s DeviceImages:* AndroidRuntime:E; exit $R

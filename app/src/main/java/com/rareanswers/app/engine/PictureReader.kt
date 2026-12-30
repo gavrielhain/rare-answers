@@ -148,11 +148,13 @@ class PictureReader(
     }
 
     private fun judge(look: Look, raw: String, fixed: Corrected, dropped: Float): Try {
-        val u = parsed.getOrPut(fixed.text) { parser.parse(fixed.text, suggest = false) }
+        val u = parsed.getOrPut(fixed.text) { parser.parse(fixed.text, deep = false) }
         val opening = QuestionDetector.cueLength(HebrewText.normalize(fixed.text)) > 0
         val letters = HebrewText.hebrewLetters(raw)
         // A picture that happens to resemble a short word is not a question.
         if (!opening && (letters < 3 || fixed.cost > letters * 0.12f)) return Try(look, fixed, raw, raw, -1f)
+        // Next to the question there are the names of the players.
+        if (!opening && (u.category?.key == "person" || ' ' !in fixed.text.trim() && !parser.isName(fixed.text))) return Try(look, fixed, raw, raw, -1f)
         var s = 0f
         if (!opening && (isPageWord(raw) || isPageWord(fixed.text))) return Try(look, fixed, raw, raw, -1f)
         if (opening) s += 0.45f

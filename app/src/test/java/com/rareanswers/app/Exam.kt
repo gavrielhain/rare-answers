@@ -11,7 +11,7 @@ import com.rareanswers.app.engine.YearField
 object Exam {
     class Question(val text: String, val categories: List<String>, val conditions: List<String>, val good: List<String>, val bad: List<String>)
 
-    class Grade(val question: Question, val set: AnswerSet, val category: Boolean, val conditions: Boolean, val answers: Boolean, val problem: String)
+    class Grade(val question: Question, val set: AnswerSet, val category: Boolean, val conditions: Boolean, val answers: Boolean, val rarity: Boolean, val problem: String)
 
     private val kinds: Map<String, Int> = Kind::class.java.declaredFields.filter { it.type == Int::class.javaPrimitiveType }
         .associate { it.name.lowercase() to it.getInt(null) }
@@ -35,7 +35,7 @@ object Exam {
                 "first" -> f is Filter.First && "${f.letter}" == value
                 "last" -> f is Filter.Last && "${f.letter}" == value
                 "has" -> f is Filter.Contains && f.present && "${f.letter}" == value
-                "no" -> f is Filter.Contains && !f.present && "${f.letter}" == value || value.isEmpty() && f is Filter.Facet && f.negate
+                "no" -> f is Filter.Contains && !f.present && "${f.letter}" == value || value.isEmpty() && (f is Filter.Facet && f.negate || f is Filter.Not)
                 "len" -> f is Filter.Length && f.min == f.max && f.min == value.toInt()
                 "words" -> f is Filter.Words && f.count == value.toInt()
                 "gender" -> f is Filter.Gender && f.value == value.toInt()
@@ -71,15 +71,36 @@ object Exam {
         return left.filterNot { it is Filter.Gender }.takeIf { it.isNotEmpty() && !mayBeUnknown }?.let { l -> "extra ${l.map { it.label }}" }
     }
 
-    private fun idsOf(name: String): Set<Int> =
+    fun idsOf(name: String): Set<Int> =
         TestDb.query("SELECT item FROM alias WHERE norm = ?", listOf(HebrewText.normalize(name))) { it.int(0) }.toSet()
+
+    /**
+     * What is wrong with the rarity of the offered answers, or null. Does not trust the levels that the engine
+     * wrote on the answers: it compares the place of each answer in the full list, sorted by popularity.
+     */
+    private fun levels(set: AnswerSet): String? {
+        val sorted = set.all.sortedByDescending { it.fame }
+        val n = sorted.size
+        if (n < 2) return null
+        val places = (1..7).map { l ->
+            val pick = TestDb.engine.pick(set, l, emptySet()) ?: return "level $l has no answer"
+            if (n >= 7 && pick.main.level != l) return "level $l gave ${pick.main.name} of level ${pick.main.level}"
+            val far = pick.others.filter { kotlin.math.abs(it.level - l) > if (n < 40) 3 else 1 }
+            if (n >= 20 && far.isNotEmpty()) return "level $l has alternatives of levels ${far.map { it.level }}"
+            sorted.count { it.fame >= pick.main.fame && it.id != pick.main.id }.toFloat() / (n - 1) // Equals count as better known.
+        }
+        if (places.zipWithNext().any { (a, b) -> a > b + 0.001f }) return "a higher level gave a better known answer: $places"
+        if (places[6] < 0.5f || n >= 7 && places[5] < 0.45f) return "a rare level gave an answer of the better known half: $places"
+        if (n >= 7 && places[0] > 0.2f) return "level 1 is not well known: $places"
+        return null
+    }
 
     fun grade(q: Question): Grade {
         val set = TestDb.engine.ask(q.text)
         val u = set.understanding
         if (q.categories == listOf("-")) {
             val ok = u.category == null && u.base == null
-            return Grade(q, set, ok, ok, ok, if (ok) "" else "CATEGORY should be missing, got ${u.category?.key ?: u.base?.text}")
+            return Grade(q, set, ok, ok, ok, ok, if (ok) "" else "CATEGORY should be missing, got ${u.category?.key ?: u.base?.text}")
         }
         val category = u.category?.key in q.categories
         val problem = conditions(q, u)
@@ -91,11 +112,14 @@ object Exam {
         val missing = q.good.filterNot(::has)
         val wrong = q.bad.filter(::has)
         val answers = open || set.all.isNotEmpty() && missing.isEmpty() && wrong.isEmpty()
+        val level = levels(set)
+        val understood = category && problem == null
         return Grade(
-            q, set, category, category && problem == null, category && answers,
+            q, set, category, understood, category && answers, understood && (open || set.all.isNotEmpty() && level == null),
             listOfNotNull(
                 if (category) null else if (u.category == null && u.base == null) "NO CATEGORY (unknown ${u.unknown})" else "WRONG CATEGORY ${u.category?.key ?: u.base?.text}",
                 problem?.takeIf { category }?.let { "CONDITIONS $it" },
+                if (understood && !open) level?.let { "RARITY $it" } else null,
                 if (category && !answers) "DATA n=${have.size} missing $missing wrong $wrong" else null,
             ).joinToString(" | "),
         )

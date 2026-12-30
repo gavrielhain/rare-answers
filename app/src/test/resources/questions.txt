@@ -319,7 +319,7 @@
 תנו שם של כדורסלן אמריקאי ; basketball_player ; country
 תנו שם של שחקן כדורסל ששיחק בשיקגו בולס ; basketball_player ; team
 תנו שם של טניסאי ספרדי ; tennis ; Gender:1 country
-תנו שם של קבוצת כדורגל אנגלית ; football_club ; country
+תנו שם של קבוצת כדורגל אנגלית ; premier_club ;
 תנו שם של קבוצת כדורגל בספרד ; football_club ; country
 תנו שם של קבוצת כדורגל גרמנית ; football_club ; country
 תנו שם של פוליטיקאי ישראלי ; politician|mk ; ?Gender:1 ?country
@@ -404,4 +404,4 @@
 תנו שם של בירה ; capital ;
 תנו שם של זן כלבים ; dog_breed ;
 תנו שם של מלחמה במאה ה-19 ; war ; Year:MADE:1801-1900
-תנו שם של קרב במלחמת העולם השנייה ; battle ; kind32
+תנו שם של קרב במלחמת העולם השנייה ; battle ; partof

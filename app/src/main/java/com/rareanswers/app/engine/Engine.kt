@@ -67,6 +67,7 @@ class Engine(private val sql: Sql) {
         u.base?.let(::facet)
         for (f in u.filters) when (f) {
             is Filter.Facet -> facet(f)
+            is Filter.Not -> where.append(" AND i.id NOT IN (${f.items.joinToString(",")})")
             is Filter.Gender -> where.append(" AND i.gender = ${f.value}")
             is Filter.Alive -> where.append(if (f.value) " AND i.death IS NULL AND i.birth > 1910" else " AND i.death IS NOT NULL")
             is Filter.Population -> where.append(" AND i.population BETWEEN ${f.min} AND ${f.max}")

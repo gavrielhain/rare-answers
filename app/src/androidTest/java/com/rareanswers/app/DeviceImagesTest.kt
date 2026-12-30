@@ -60,6 +60,24 @@ class DeviceImagesTest {
         assertTrue("answered $answered of ${rows.size}", answered * 100 >= rows.size * 90)
     }
 
+    /** The sentence model on a real Android system: it loads from the app's files, and finds what no table has. */
+    @Test
+    fun theSentenceModelWorks() {
+        val until = SystemClock.elapsedRealtime() + 60_000
+        while (App.model.value == null && SystemClock.elapsedRealtime() < until) Thread.sleep(100)
+        assertTrue("the model was not loaded", App.model.value == true)
+        val engine = App.engine.value!!
+        val questions = listOf("הר שיורק לבה", "גזע של כלב קטן", "ערים בישראל שמתחילות באות ק", "אדם שמנגן בפסנתר", "משהו ששותים בבוקר")
+        val times = questions.map { q ->
+            val start = SystemClock.elapsedRealtimeNanos()
+            val u = engine.ask(q).understanding
+            ((SystemClock.elapsedRealtimeNanos() - start) / 1_000_000).also { Log.i(TAG, "$it ms: $q -> ${u.title} | ${u.unknown} | ${u.suggestions.map { c -> c.name }}") }
+        }
+        Log.i(TAG, "RESULT questions=${times.size} slowest=${times.max()}ms")
+        assertTrue("a question took ${times.max()} ms", times.max() < 1000)
+        assertTrue(engine.ask(questions[0]).understanding.let { u -> u.category?.key == "volcano" || u.suggestions.any { it.key == "volcano" } })
+    }
+
     private companion object {
         const val TAG = "DeviceImages"
     }

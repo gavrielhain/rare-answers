@@ -19,6 +19,20 @@
         with the real recognition library on the Android 16 emulator: 54 of 56 pictures to the right answer)
   - [ ] Test cases from the user's own screenshots (the files did not arrive with the message)
 
+- Fixing round 3 (understanding and rarity):
+  - [x] Rarity: levels over the full list of answers that match, a better measure of fame, every city in Israel, default level 6
+        (130 of 140 hand-picked famous and little-known names are in the expected levels)
+  - [x] Understanding: cleaning, thing and conditions separately, synonym table plus sentence model, unknown parts always shown
+  - [x] A tapped category is remembered for good; list of questions that were not understood, with "copy all"
+  - [x] 478 development questions and 100 kept aside, checked in every build (`ExamTest`):
+
+        | percent correct | category | conditions | answers | rarity |
+        |---|---|---|---|---|
+        | kept aside, old code | 85 | 72 | 70 | not measured |
+        | kept aside, now | 97 | 90 | 91 | 90 |
+
+  - [ ] Real questions from the game (the list in the message was empty)
+
 ## Layout
 
 - `app/src/main/java/com/rareanswers/app/core`: pure Kotlin logic (text, question detection, panel placing)
@@ -28,6 +42,7 @@
 - `tools/data`: Python scripts that build the answer database
 - `app/src/test/resources/screens`: imitation pictures of the game, drawn by `tools/mock/make_images.js`
 - `tools/mock`: made-up game page and the CI emulator smoke test (workflow "Emulator smoke test")
+- `tools/model`: the sentence model and its examples
 - `signing`: the fixed signing key (committed on purpose, personal project)
 
 ## Data
@@ -39,7 +54,7 @@ An item is "sure" when Wikidata's class and the Hebrew Wikipedia categories agre
 
 - Countries on two continents (Russia, Turkey): their cities and rivers have no continent, so they are never offered for "in Europe".
 - Songs by foreign artists are few: a song needs a Hebrew name and a Wikidata performer.
-- Songs and works with only a Latin title are not in the database.
+- Books, films and series with only a Latin title are not in the database.
 - Questions drawn as an image: on the CI emulator, recognition alone took 0.1 to 0.3 seconds in the middle and 0.6 to 2.1 at most. The whole way, with the screenshot and the wait for a stable picture, took 0.6 to 2.5 seconds in most runs and 2 to 7 in the slowest one. The 1 second goal is only met for page text, and there not always on a slow machine.
 - A heading whose letters are separate boxes reaches us from Chrome as "ת נ ו ש ם", without word borders. It is read from the picture instead.
 - Very narrow, heavy letters that touch each other (the font "karantina20" in the test pictures) are mostly not read.
