@@ -33,6 +33,9 @@
         | 100 newer questions, first run | 100 | 97 | 89 | 97 |
 
         After these results were written down, the failures were read and mostly fixed, so both files are now development questions too.
+        On them the app now gets 99/96/96/96 and 100/98/97/98, which is no longer an independent result.
+        The failures led to a real gap: about 2,500 cities were missing (Los Angeles, Athens, Cairo, Seville), because Wikidata
+        files them only as "municipality" or "big city". The Hebrew Wikipedia city pages now complete the list.
 
   - [ ] Real questions from the game (the list in the message was empty)
 

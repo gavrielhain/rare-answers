@@ -223,6 +223,14 @@ class Data:
                 seen |= level
         return out
 
+    def also(self, cats, inside=None, name=None):
+        """Members of all the category pages that match [cats]; they must also be in a page [inside] or have a [name] like this."""
+        r = re.compile(cats)
+        out = {q for c, m in self.members.items() if r.search(c) for q in m}
+        if inside:
+            out &= {q for c in inside.split("|") for q in self.members.get(c, ())}
+        return {q for q in out if q in self.items and (not name or re.search(name, self.items[q][0]))}
+
     def exists(self, cat):
         return cat in self.members or cat in self.children
 
@@ -295,6 +303,12 @@ def select(d, rule, report, group=None, names=(), cat_key=None):
             if not d.exists(part.split("*")[0]):
                 report.append(f"  note: category page missing: {part}")
         weak |= d.cat(rule["cats"])
+    if "also" in rule:  # Wikidata's type is too narrow: "municipality of Spain" says nothing of a city
+        also = d.also(rule["also"], rule.get("also_in"), rule.get("also_name"))
+        report.append(f"  also {len(also - strong)}")
+        weak |= also
+    else:
+        also = set()
     if "need" in rule:
         need = d.desc(rule["need"])
         ok = {q for q in weak | strong if not need.isdisjoint(P31.get(q, ())) or not need.isdisjoint(P279.get(q, ())) or q in need}
@@ -316,7 +330,7 @@ def select(d, rule, report, group=None, names=(), cat_key=None):
         pass
     if "country" in rule:
         c = {rule["country"]}
-        out &= d.having("P17", c) | d.having("P27", c) | d.having("P495", c) | d.having("P1532", c)
+        out &= d.having("P17", c) | d.having("P27", c) | d.having("P495", c) | d.having("P1532", c) | also
     if not rule.get("human") and group in ("גאוגרפיה", "טבע", "בעלי חיים", "אוכל", "מדע", "טכנולוגיה", "מותגים", "שפה ועוד"):
         out -= d.having("P31", {"Q5"}) | d.having("P31", FILMS)
     if rule.get("ancient"):
@@ -755,6 +769,7 @@ def main():
                 todo += whole.get(x, ())
         for x in seen:
             add("partof", x, q)
+    fac.pop((KINDS["type"], 212434), None)  # Wikidata calls airsoft an Olympic sport; extra.py has the real list
     for n, ((kind, names), titles) in enumerate(MORE_FACETS.items()):
         group_ids[-(1000 + n)] = names
         for t in titles.split("|"):
