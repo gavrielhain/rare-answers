@@ -25,10 +25,10 @@ class ExamTest {
 
     @Test
     fun questionsUsedForDevelopment() {
-        for (f in listOf("questions_dev.txt", "questions_more.txt")) assertTrue(run(f, show = true).values.all { it >= 90 })
+        for (f in listOf("questions_dev.txt", "questions_more.txt", "questions_fresh.txt")) assertTrue(run(f, show = true).values.all { it >= 90 })
     }
 
-    /** These were kept aside. Only the totals are printed, so that nobody tunes the app on them. */
+    /** These were kept aside until the parser was finished: 97, 90, 91 and 90 percent then. See PROGRESS.md. */
     @Test
     fun questionsKeptAside() {
         val r = run("questions_kept.txt", show = System.getenv("SHOW_KEPT") == "1")

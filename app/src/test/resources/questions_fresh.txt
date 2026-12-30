@@ -1,0 +1,103 @@
+# 100 questions written after the parser was finished, and first run before anything was changed because of them.
+# (Only the internal names of five categories, which were guessed wrong, were corrected.)
+# Same format as questions_dev.txt.
+מהי עיר בפולין? ; city ; country=פולין ; ורשה|קרקוב ; פראג
+רשמו שם של עיר בדרום קוריאה ; city ; country=דרום_קוריאה ; סיאול|פוסאן ; טוקיו
+שם של בירה בדרום אמריקה ; capital ; continent|group=דרום_אמריקה ; לימה|קיטו ; פריז
+עיר בישראל עם 4 אותיות ; city_il ; len=4 ; חיפה|אילת ; תל אביב-יפו
+עיר ישראלית שנגמרת באות ה ; city_il ; last=ה ; חיפה|נתניה ; אילת
+ערים בצפון ; city_il|city ; group|region|unknown?=צפון ; חיפה|צפת ; אילת
+מועצה מקומית שמתחילה באות כ ; local_council ; first=כ ; כפר כמא ; זכרון יעקב
+קיבוץ בערבה ; kibbutz ; group|region|unknown=ערבה ;  ; דגניה א'
+מדינה עם ים ; country ; unknown ;  ;
+מדינות באסיה שמתחילות באות ק ; country ; continent=אסיה first=ק ; קזחסטן|קטר ; יפן
+מדינה באפריקה שמסתיימת ב-ה ; country ; continent=אפריקה last=ה ; קניה|ניגריה ; מצרים
+מדינה באירופה בלי האות י ; country ; continent=אירופה no=י ; צרפת ; איטליה
+אילו מדינות גובלות בגרמניה? ; country ; border=גרמניה ; צרפת|פולין ; ספרד
+מדינה שמדברים בה ספרדית ; country ; lang=ספרדית ; ארגנטינה|מקסיקו ; ברזיל
+נהר באסיה ; river ; continent=אסיה ; יאנגצה|גנגס ; נילוס
+נחל בישראל ; stream_il ;  ; נחל שורק|נחל דוד ;
+הר בישראל ; mountain_il|mountain ; ?country=ישראל ; הר החרמון|הר תבור ; אוורסט
+הר געש פעיל ; volcano ; unknown ;  ;
+אי יווני ; island ; country=יוון ; כרתים|רודוס ; סיציליה
+ים שמתחיל באות י ; sea ; first=י ; ים סוף|ים המלח ;
+גשר בצרפת ; bridge ; country=צרפת ;  ; גשר הזהב
+מבצר בישראל ; fortress|castle|heritage|archaeology ; country=ישראל ;  ;
+שדה תעופה באירופה ; airport ; continent=אירופה ; נמל התעופה הית'רו ;
+בית חולים בישראל ; hospital_il ; ?country=ישראל ; איכילוב|סורוקה ;
+אצטדיון כדורגל ; stadium ; ?sport=כדורגל ; אצטדיון סמי עופר ;
+חיה שמתחילה באות ז ; animal ; first=ז ; זאב|זברה ; כלב
+חיות עם שש אותיות ; animal ; len=6 ;  ; כלב
+עוף שמתחיל באות ת ; bird ; first=ת ; תוכי|תרנגול ; נשר
+חיה ימית ; sea_creature|marine ;  ; דולפין|תמנון ; כלב
+סוג של נחש ; snake ;  ; צפע|קוברה ;
+חרקים ; insect ;  ; נמלה|יתוש ; עכביש
+גזע חתולים ; cat_breed ;  ; סיאמי|פרסי ;
+דינוזאור ; dinosaur ;  ; טירנוזאורוס|טריצרטופס ;
+פרי עם 4 אותיות ; fruit ; len=4 ; אננס|תפוח ; אבטיח
+פרי טרופי ; tropical_fruit|fruit ; ?group= ; מנגו|פפאיה ; תפוח
+ירק סגול ; vegetable ; color=סגול ; חציל ; גזר
+קטנייה ; legume ;  ; עדשים|חומוס ;
+תבלין שמתחיל באות כ ; spice ; first=כ ; כמון|כורכום ; פפריקה
+קינוח צרפתי ; dessert ; country=צרפת ; קרם ברולה ; טירמיסו
+משקה חם ; hot_drink|drink|tea|coffee ; unknown? ; תה ;
+קוקטייל ; cocktail ;  ; מוחיטו|מרגריטה ;
+מאכל יפני ; dish ; country=יפן ; סושי ; פיצה
+מאכל איטלקי שמתחיל באות פ ; dish ; country=איטליה first=פ ; פיצה ; לזניה
+זמרים ישראלים שמתחילים בע ; singer_il ; first=ע ; עומר אדם|עידן רייכל ; אייל גולן
+זמרת אמריקאית ; singer ; gender=2 country=ארצות_הברית ; ביונסה|מדונה ; אדל
+זמר שנולד בשנות ה-80 ; singer ; born=1980-1989 ; ג'סטין טימברלייק ; אלביס פרסלי
+להקה אמריקאית שהתחילה בשנות ה-90 ; band ; country=ארצות_הברית made=1990-1999 ;  ; קווין
+להקת רוק ישראלית ; band_il|rock_band|band ; ?country=ישראל ?genre=רוק ; משינה ; קווין
+שיר של נעמי שמר ; song|song_il ; composer|author|performer|creator=נעמי_שמר ; ירושלים של זהב ;
+אלבום של פינק פלויד ; album ; performer=פינק_פלויד ; החומה ; תריילר
+מלחין רוסי ; composer ; country=רוסיה ; פיוטר איליץ' צ'ייקובסקי ; יוהאן סבסטיאן באך
+כלי הקשה ; percussion ;  ; תוף|מרימבה ; כינור
+כלי נשיפה ; wind_inst|instrument ; ?type= ; חליל|חצוצרה ; גיטרה
+פסנתרן ; pianist ;  ; פרדריק שופן|ארתור רובינשטיין ;
+סרט משנות ה-90 ; film ; made=1990-1999 ; טיטאניק|פורסט גאמפ ; הסנדק
+סרט ישראלי משנות ה-70 ; film_il ; made=1970-1979 ; גבעת חלפון אינה עונה ; ואלס עם באשיר
+סרט של קוונטין טרנטינו ; film ; director=קוונטין_טרנטינו ; ספרות זולה|להרוג את ביל ; טיטאניק
+סרט עם טום הנקס ; film ; cast=טום_הנקס ; פורסט גאמפ ; טיטאניק
+סדרה אמריקאית קומית ; tv|sitcom ; country=ארצות_הברית ?genre=קומדיה ; חברים|סיינפלד ; פאודה
+שחקן ישראלי שנולד בחיפה ; actor_il ; birthplace=חיפה ;  ; גל גדות
+שחקנית מהסדרה חברים ; actor ; gender=2 work=חברים ; ג'ניפר אניסטון|קורטני קוקס ; מתיו פרי
+במאי אמריקאי ; director ; country=ארצות_הברית ; סטיבן ספילברג|וודי אלן ; אלפרד היצ'קוק
+דמות מהארי פוטר ; fictional|hp_char ; ?work=הארי_פוטר ; הרמיוני גריינג'ר|אלבוס דמבלדור ; גנדלף
+נבל בסרטי דיסני ; villain|disney ; ?unknown unknown? ;  ;
+שחקן כדורגל צרפתי ; footballer ; country=צרפת ; זינדין זידאן|תיירי הנרי ; ליונל מסי
+שוער ; goalkeeper ;  ; מנואל נוייר ; ליונל מסי
+מאמן כדורגל ; football_manager ;  ; פפ גווארדיולה|ז'וזה מוריניו ;
+קבוצת כדורגל בספרד ; football_club|laliga_club ; ?country=ספרד ; ברצלונה|סביליה ; יובנטוס
+קבוצות NBA ; nba_team ;  ; לוס אנג'לס לייקרס|שיקגו בולס ;
+קבוצת כדורסל ישראלית ; basketball_club_il|basketball_club ; ?country=ישראל ; הפועל ירושלים ; שיקגו בולס
+טניסאית ; tennis ; gender=2 ; סרינה ויליאמס|מריה שראפובה ; רוג'ר פדרר
+שחיין ; swimmer ;  ; מייקל פלפס ;
+ענף אולימפי ; olympic_sport|sport ;  ; שחייה|התעמלות ;
+אומנות לחימה ; martial_art ;  ; ג'ודו|קראטה ;
+סופר ישראלי שזכה בפרס ישראל ; author_il|israel_prize ; ?award=פרס_ישראל ; עמוס עוז|א. ב. יהושע ; אתגר קרת
+סופר רוסי ; author ; country=רוסיה ; לב טולסטוי|אנטון צ'כוב ; ויקטור הוגו
+משוררת ישראלית ; poet ; gender=2 country=ישראל ; לאה גולדברג|דליה רביקוביץ ; נתן אלתרמן
+ספר ילדים ; kids_book|children_book|book ; ?genre=ספרות_ילדים ; הנסיך הקטן ;
+ספר בתנ"ך ; bible_book ;  ; בראשית|ישעיהו ;
+אישה מהתנ"ך ; bible_woman|bible_person ; ?gender=2 ; שרה|רבקה ; משה
+שבט משבטי ישראל ; tribe ;  ; ראובן|יהודה ;
+ראש ממשלה בריטי ; uk_pm|prime_minister ; ?country=בריטניה ; וינסטון צ'רצ'יל|מרגרט תאצ'ר ; אנגלה מרקל
+נשיא צרפת ; president|french_president ; ?country=צרפת ; שארל דה גול|עמנואל מקרון ; ברק אובמה
+רמטכ"ל ; ramatkal ;  ; משה דיין|רפאל איתן ;
+מפלגה ישראלית ; party_il ;  ; הליכוד|מרצ ;
+מבצע צבאי של צה"ל ; idf_op ; unknown? ; מבצע עופרת יצוקה|מבצע קדש ;
+פיזיקאי ; physicist|scientist ; ?field=פיזיקה ; אלברט איינשטיין|אייזק ניוטון ; צ'ארלס דרווין
+מתמטיקאי יווני ; mathematician ; country|ethnic|group=יוון ; ארכימדס|פיתגורס ; לאונרד אוילר
+גז אציל ; noble_gas|element|gas ; unknown? ; הליום|ניאון ;
+ויטמין ; vitamin ;  ; ויטמין C ;
+תרופה ; drug ;  ; אקמול|אספירין ;
+פחד ממשהו (פוביה) ; phobia ; unknown? ; קלאוסטרופוביה ;
+צייר צרפתי ; painter ; country=צרפת ; קלוד מונה|אדגר דגה ; וינסנט ואן גוך
+מטבע של מדינה ; currency ; unknown? ; דולר אמריקאי|אירו ;
+שפה שמדברים בהודו ; language ; country=הודו ; הינדי|בנגלית ; עברית
+בנק ישראלי ; bank ; country=ישראל ; בנק הפועלים|בנק לאומי ;
+מכונית של פורד ; car_model ; maker=פורד ; פורד פוקוס|פורד מוסטנג ;
+משחק ילדים ; kids_game|game ;  ; מחבואים|תופסת ;
+ריקוד ; dance ;  ; טנגו|סלסה ;
+כלי עבודה שמתחיל באות מ ; tool ; first=מ ; מברג|מסור ; פטיש

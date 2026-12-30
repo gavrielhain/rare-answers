@@ -77,7 +77,7 @@
 שחקן ששיחק ביובנטוס ; footballer ; team=יובנטוס ; אלסנדרו דל פיירו|זינדין זידאן ; ליונל מסי
 שחקן NBA ; nba_player ;  ; לברון ג'יימס|מייקל ג'ורדן ;
 שחקן שזכה בכדור הזהב ; footballer ; award=כדור_הזהב ; ליונל מסי|כריסטיאנו רונאלדו ;
-ספורטאי אולימפי ישראלי ; olympian_il|athlete|olympic_medal_il ; ?country=ישראל unknown? ;  ; ליונל מסי
+ספורטאי אולימפי ישראלי ; olympian_il|athlete|olympic_medal_il ; ?country=ישראל unknown ;  ; ליונל מסי
 טניסאי שווייצרי ; tennis ; country=שווייץ ; רוג'ר פדרר ; רפאל נדאל
 ענף ספורט עם כדור ; ball_game ;  ; כדורגל|טניס ; שחייה
 ענף ספורט קבוצתי ; sport ; unknown? ;  ;

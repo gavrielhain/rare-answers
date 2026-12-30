@@ -24,12 +24,15 @@
         (130 of 140 hand-picked famous and little-known names are in the expected levels)
   - [x] Understanding: cleaning, thing and conditions separately, synonym table plus sentence model, unknown parts always shown
   - [x] A tapped category is remembered for good; list of questions that were not understood, with "copy all"
-  - [x] 478 development questions and 100 kept aside, checked in every build (`ExamTest`):
+  - [x] 678 questions, checked in every build (`ExamTest`):
 
         | percent correct | category | conditions | answers | rarity |
         |---|---|---|---|---|
         | kept aside, old code | 85 | 72 | 70 | not measured |
-        | kept aside, now | 97 | 90 | 91 | 90 |
+        | kept aside, first full result | 97 | 90 | 91 | 90 |
+        | 100 newer questions, first run | 100 | 97 | 89 | 97 |
+
+        After these results were written down, the failures were read and mostly fixed, so both files are now development questions too.
 
   - [ ] Real questions from the game (the list in the message was empty)
 

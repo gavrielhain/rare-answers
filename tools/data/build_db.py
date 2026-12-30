@@ -250,7 +250,7 @@ MORE_NAMES = collections.defaultdict(set)
 # Things whose name is not translated: "Abbey Road". Elsewhere a name without Hebrew letters is left out.
 LATIN_OK = set("song album band rock_band pop_band software app website video_game clothing_chain fashion social".split())
 # The kind of thing, when it is written before the name but is not a part of it.
-SHORT = {"tractate": "מסכת ", "plague": "מכת ", "parasha": "פרשת ", "tribe": "שבט ", "street": "(רחוב|שדרות|שדרת) ", "street_il": "(רחוב|שדרות|שדרת) "}
+SHORT = {"cat_breed": "חתול ", "tractate": "מסכת ", "plague": "מכת ", "parasha": "פרשת ", "tribe": "שבט ", "street": "(רחוב|שדרות|שדרת) ", "street_il": "(רחוב|שדרות|שדרת) "}
 # A general category that must hold everything in the special ones.
 CONTAINS = {"town_il": "city_il kibbutz moshav moshava local_council arab_town_il settlement"}
 # Wikipedia describes a lion as "a big cat", not as "a mammal": here one source is enough, and the answer is only marked as less sure.

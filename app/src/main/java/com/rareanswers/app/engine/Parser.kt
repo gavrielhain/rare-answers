@@ -122,7 +122,7 @@ class Parser(private val sql: Sql) {
         val whole = HebrewText.normalize(QuestionCleaner.clean(question))
         val patterns = mutableListOf<Filter>()
         val years = mutableListOf<Pair<Int, Int>>()
-        val tokens: List<String> = PatternFilters.extract(cuisine.replace(" $whole ", " "), patterns, years).trim().split(' ').filter { it.isNotEmpty() }
+        val tokens: List<String> = PatternFilters.extract(cuisine.replace(" $whole ", " "), patterns, years).trim().split(' ').filter { it.isNotEmpty() }.let(::unglue)
 
         /** Opening words such as "תנו שם של". */
         val lead: Int = tokens.indexOfFirst { it !in leadWords }.let { if (it < 0) 0 else it }
@@ -132,6 +132,18 @@ class Parser(private val sql: Sql) {
         val meant: String get() = tokens.drop(if (lead > 0 && tokens[lead - 1] in vague) lead - 1 else lead).joinToString(" ")
         val asked = question
     }
+
+    /** "תנושם שלעיר": pictures lose the spaces between the opening words. */
+    private fun unglue(tokens: List<String>): List<String> = tokens.flatMapIndexed { i, t ->
+        val opening = if (i == 0) listOf("תנו", "כתבו", "רשמו", "ציינו", "הקלידו").firstOrNull { t.startsWith(it) && t.removePrefix(it) in setOf("שם", "שמות") } else null
+        when {
+            opening != null -> listOf(opening, t.removePrefix(opening))
+            i in 1..3 && tokens[i - 1].endsWith("שם") && t.length > 4 && t.startsWith("של") && t !in firstWords && t.substring(2) in firstWords -> listOf("של", t.substring(2))
+            else -> listOf(t)
+        }
+    }
+
+    private val firstWords: Set<String> by lazy { names.mapTo(HashSet()) { it.tokens.first() } }
 
     /** A category that the question may be about. [count] words from [start] on name it; none when only the model proposed it. */
     private class Candidate(val category: Category, val span: Span?, val similarity: Float) {
@@ -587,7 +599,7 @@ class Parser(private val sql: Sql) {
         val values = byKind.getValue(kind).map { it.first }
         // Wikidata files the same fact in several ways: Everest is "part of" the Himalayas or lies in that "range".
         // A list written by hand completes whatever Wikidata has.
-        val same = counted.map { it.first }.filter { f -> f.first != kind && f.first in relations && kind in relations && (f.second <= BY_HAND || values.any { it.second == f.second }) }
+        val same = counted.map { it.first }.filter { f -> f.first != kind && (f.second <= BY_HAND || f.first in relations && kind in relations && values.any { it.second == f.second }) }
         return Filter.Facet(name, values + same, negate)
     }
 
@@ -725,8 +737,8 @@ class Parser(private val sql: Sql) {
             for (w in listOf("בבימוי", "שביים", "שביימה", "בבימויו")) put(w, listOf(Kind.DIRECTOR))
             for (w in listOf("בכיכוב", "בכיכובו", "בכיכובה", "עם")) put(w, listOf(Kind.CAST, Kind.PERFORMER, Kind.MEMBER))
             for (w in listOf("נמצא", "נמצאת", "שוכן", "שוכנת", "ממוקם", "ממוקמת", "הנמצא", "הנמצאת", "זורם", "שזורם", "הזורם")) { put(w, place); put("ש$w", place) }
-            for (w in listOf("מדברים", "דוברי", "דוברת", "דובר", "דוברים", "השפה", "שפה", "שפת")) { put(w, language); put("ש$w", language); put("ה$w", language) }
-            for (w in listOf("גובל", "גובלת", "שכנה", "שכן", "גבול", "נושקת")) { put(w, border); put("ש$w", border); put("ה$w", border) }
+            for (w in listOf("מדברים", "דוברי", "דוברת", "דובר", "דוברים", "דוברות", "השפה", "שפה", "שפת")) { put(w, language); put("ש$w", language); put("ה$w", language) }
+            for (w in listOf("גובל", "גובלת", "גובלים", "גובלות", "שכנה", "שכנות", "שכן", "גבול", "נושקת")) { put(w, border); put("ש$w", border); put("ה$w", border) }
             for (w in listOf("מהסדרה", "בסדרה", "הסדרה", "מהסרט", "בסרט", "הסרט", "מהספר", "בספר")) put(w, listOf(Kind.WORK))
             for (w in listOf("בצבע", "צבעו", "צבעה", "שצבעו", "שצבעה", "הצבע")) put(w, listOf(Kind.COLOR))
             for (w in listOf("המטבע", "מטבע", "שהמטבע", "משתמשים")) put(w, listOf(Kind.CURRENCY))
@@ -745,7 +757,7 @@ class Parser(private val sql: Sql) {
             "הוקם", "הוקמה", "שנוסד", "שנוסדה", "עדיין", "שעדיין", "כיום", "היום", "שקיים", "שקיימת", "קיים", "קיימת", "שחי", "שחיה", "חי", "חיה", "בחיים",
             "שמת", "מת", "מתה", "שמתה", "שנפטר", "שנפטרה", "נפטר", "נפטרה", "שיחק", "ששיחק", "ששיחקה", "בסרט", "בסדרה", "בקבוצת", "בקבוצה", "בנבחרת", "סוג", "כלשהם",
             "מישהו", "מישהי", "דבר", "משהו", "ששייך", "ששייכת", "שייך", "שייכת", "שמגיע", "שמגיעה", "המגיע", "שמוצאו", "שמוצאה", "שמקורו", "שמקורה", "אותיות", "אות",
-            "באות", "מילה", "מילים", "תושבים", "עולמי", "עולמית", "בינלאומי", "בינלאומית", "נחשב", "נחשבת", "בסרטו", "בז", "היבשת", "ביבשת", "יבשת", "מיבשת", "מדינת", "במדינת", "ממדינת", "השם", "שהשם", "שבו", "שבה", "שבהם", "שבהן", "ששמם", "ששמן", "שמם", "שמן", "להן", "להם", "שיש להן", "שישנם",
+            "באות", "מילה", "מילים", "תושבים", "עולמי", "עולמית", "בינלאומי", "בינלאומית", "נחשב", "נחשבת", "בסרטו", "בז", "היבשת", "ביבשת", "יבשת", "מיבשת", "מדינת", "במדינת", "ממדינת", "השם", "שהשם", "הפרטי", "שבו", "שבה", "שבהם", "שבהן", "ששמם", "ששמן", "שמם", "שמן", "להן", "להם", "שיש להן", "שישנם",
             "שנמצאים", "שנמצאות", "הנמצאים", "הנמצאות", "נמצאים", "נמצאות", "שוכן", "שוכנת", "ששוכן", "ששוכנת", "ששוכנים", "ששוכנות", "ידועות", "מפורסמות", "מוכרות", "אנשים", "מגיע", "מגיעה", "שמגיעים",
             "שמוכר", "שמופיע", "שמופיעה", "שמופיעים", "המופיע", "המופיעה", "בשם", "שנקרא", "שנקראת", "ועד", "בכלל", "לפחות", "כלשהן", "שמשתתף", "ששיחקו", "ששחקו", "שחקה", "שהופיע", "שהופיעה", "שהופיעו", "הופיע", "הופיעה",
         )
