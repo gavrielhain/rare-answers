@@ -44,7 +44,7 @@ def main():
     views = collections.Counter()
     with gzip.open(os.path.join(RAW, "pageviews.tsv.gz"), "rt", encoding="utf-8") as f:
         for line in f:
-            t, n = line.rstrip("\n").split("\t")
+            t, _, n = line.rstrip("\n").split("\t")  # the steady number, see pageviews.py
             # Visits through a redirect count for the article itself.
             views[target.get(t) or t] += int(n)
     names = collections.defaultdict(list)

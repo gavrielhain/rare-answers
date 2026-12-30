@@ -19,7 +19,7 @@ class Prefs(context: Context) {
         _browser.value = pkg
     }
 
-    private val _rarity = MutableStateFlow(sp.getInt("rarity", 5))
+    private val _rarity = MutableStateFlow(sp.getInt("rarity", 6))
     val rarity: StateFlow<Int> = _rarity.asStateFlow()
     fun setRarity(level: Int) {
         sp.edit { putInt("rarity", level.coerceIn(1, 7)) }

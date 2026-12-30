@@ -141,7 +141,7 @@ data class Answer(
     val level: Int,
     val confidence: Confidence,
     val rank: Int,
-    val views: Int,
+    val fame: Int,
     val live: Boolean = false,
 )
 

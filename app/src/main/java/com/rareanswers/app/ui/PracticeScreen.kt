@@ -130,7 +130,7 @@ fun PracticeScreen() {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("תשובות אפשריות לפי נדירות", fontWeight = FontWeight.Bold)
                     for (level in 1..7) {
-                        val some = q.set.all.filter { it.level == level && it.views >= 150 }.shuffled().take(3)
+                        val some = q.set.all.filter { it.level == level && it.fame >= 150 }.shuffled().take(3)
                         if (some.isNotEmpty()) BeltLine(level, some.joinToString(", ") { it.name })
                     }
                 }

@@ -192,9 +192,14 @@ private fun QuestionLine(c: OverlayController, reading: Reading, height: Int) {
     }
 }
 
+/** The level of the answer and the chosen one, always both. */
+fun levelText(answer: Int, chosen: Int) =
+    if (answer == chosen) "רמה $answer מתוך 7, כמו שבחרת" else "רמה $answer מתוך 7 (בחרת $chosen)"
+
 /** The one big answer, or an honest line saying why there is none. */
 @Composable
 private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean, size: Int, modifier: Modifier, onCopy: () -> Unit, small: Boolean = false) {
+    val chosen by App.prefs.rarity.collectAsState()
     val main = st.main
     if (main == null) {
         val text = when {
@@ -217,10 +222,10 @@ private fun Main(st: PanelState, reading: Reading, old: Boolean, copied: Boolean
                 main.name, fontWeight = FontWeight.Bold, fontSize = (if (main.name.length > 18) size - 7 else size).sp,
                 lineHeight = size.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (!small) Text(
-                listOfNotNull(
+            Text(
+                if (small) levelText(main.level, chosen) else listOfNotNull(
                     if (old) "מהשאלה הקודמת" else null, if (copied) "הועתק" else null,
-                    st.missingLevel?.let { "אין תשובה ברמה ${belts[it - 1].name}, זו הקרובה: ${belt.rarity}" } ?: belt.rarity, confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
+                    levelText(main.level, chosen), confidenceMark(main.confidence) + " " + confidenceText(main.confidence),
                     if (main.live) "מהאינטרנט" else null,
                     st.understanding?.unknown?.takeIf { it.isNotEmpty() }?.let { "לא נבדק: ${it.joinToString(" ")}" },
                 ).joinToString(" · "),

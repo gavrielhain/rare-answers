@@ -58,6 +58,9 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
     /** The user chose the category by hand, so partly understood questions are answered with a warning. */
     private var byHand = false
 
+    /** The level that "another" stays at: the chosen one, until "rarer", "safer" or an alternative moves it. */
+    private var target = 0
+
     fun ask(question: String) {
         val now = System.currentTimeMillis()
         if (now - lastActivity > MATCH_GAP_MS) newMatch()
@@ -109,6 +112,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
 
     private fun show(level: Int) {
         val s = set ?: return
+        target = level
         // Words that were not understood make every answer a guess, so none is presented as an answer.
         val guess = s.understanding.unknown.isNotEmpty() && s.all.none { it.live } && !byHand
         val pick = if (guess) null else {
@@ -129,10 +133,10 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
     fun another() {
         val main = _state.value.main ?: return
         skipped += main.id
-        show(main.level)
+        show(target)
         if (_state.value.main == null) { // Everything was offered: start over.
             skipped.clear()
-            show(main.level)
+            show(target)
         }
     }
 
@@ -149,6 +153,7 @@ class Session(private val scope: CoroutineScope, private val ready: suspend () -
     /** Makes [answer] the big one. */
     fun use(answer: Answer) {
         val s = set ?: return
+        target = answer.level
         val pick = engine?.pick(s, answer.level, used + answer.id)
         val others = listOfNotNull(pick?.main).plus(pick?.others.orEmpty()).distinctBy { it.id }.take(3).sortedBy { it.rank }
         _state.value = _state.value.copy(main = answer, others = others, mark = null, missingLevel = null)

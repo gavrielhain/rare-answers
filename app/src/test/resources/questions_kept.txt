@@ -1,0 +1,105 @@
+# question ; category keys, "-" = no such category ; conditions ; answers that must be possible ; answers that must not
+# Conditions: kind=value (kinds as in Model.kt, "|" = any of them), first= last= has= no= len= words= gender= alive= pop> size>
+# years= (any year field) made< born> ; "?x" = optional ; "unknown" = the app must say that it did not understand something ;
+# "unknown?" = it may say so ; "kind|unknown=value" = a filter, or the word is shown as not understood.
+# Kept aside: only the totals of this file are looked at while the parser is changed.
+ערים בנגב ; city_il ; group=נגב ; דימונה|אופקים ; חיפה
+קיבוצים בעמק יזרעאל ; kibbutz ; group=עמק_יזרעאל ;  ; עין גדי
+שכונות בירושלים ; neighborhood ; region=ירושלים ; רחביה ; פלורנטין
+מדינות דוברות ערבית ; country ; lang|group=ערבית ; מצרים|ירדן ; טורקיה|איראן
+בירות של מדינות באפריקה ; capital ; continent=אפריקה ; קהיר|נירובי ; פריז
+שמות של אגמים באפריקה ; lake ; continent=אפריקה ; ימת ויקטוריה|טנגניקה ; אגם מישיגן
+רחוב בתל אביב ; street_il|street ; region=תל_אביב-יפו ; רחוב דיזנגוף|רחוב אלנבי ; יפו
+המטבע של מדינה באירופה ; currency ; continent=אירופה ; פאונד סטרלינג ; יין יפני
+זמרים ישראלים ; singer_il ;  ; שלמה ארצי|אריק איינשטיין ; אלביס פרסלי
+מלחין גרמני ; composer ; country=גרמניה ; בטהובן|באך ; ורדי
+כלי מיתר ; string_inst ;  ; גיטרה|כינור ; חליל
+כלי נגינה שנושפים בהם ; wind_inst ;  ; חצוצרה|חליל ; גיטרה
+סרט שזכה באוסקר לסרט הטוב ביותר ; oscar_film ;  ; הסנדק|טיטאניק ; 
+סדרות טלוויזיה ישראליות ; tv_il ;  ; פאודה|שטיסל ; חברים
+נסיכות דיסני ; disney_princess ;  ; סינדרלה|יסמין ; 
+שחקני כדורגל ישראלים ; footballer_il ;  ; ערן זהבי|יוסי בניון ; ליונל מסי
+שחקני עבר של מכבי חיפה ; footballer|footballer_il ; team=מכבי_חיפה unknown? ; יניב קטן|אלון מזרחי ; 
+שחקני NBA ; nba_player|basketball_player ; ?league=nba ; מייקל ג'ורדן|לברון ג'יימס ; ליונל מסי
+שחקני כדורסל ישראלים ; basketball_player ; country=ישראל ; עמרי כספי|דני אבדיה ; מייקל ג'ורדן
+ענפי ספורט עם כדור ; ball_game ;  ; כדורגל|טניס ; שחייה
+ספורט מים ; sport ; unknown? ;  ; 
+נהגי פורמולה 1 ; f1 ;  ; לואיס המילטון|מיכאל שומאכר ; 
+פירות ; fruit ;  ; תפוח|בננה ; מלפפון
+פירות טרופיים ; tropical_fruit ;  ; אננס|מנגו ; 
+תבלינים ; spice ;  ; כמון|פפריקה ; 
+גבינה צרפתית ; cheese ; country=צרפת ; קממבר|ברי ; מוצרלה
+סוגי פסטה ; pasta ;  ; ספגטי|פנה ; 
+ממתקים ; candy ;  ; סוכריה|שוקולד ; 
+חטיפי שוקולד ; chocolate ;  ; מארס|סניקרס ; 
+משקאות חריפים ; alcohol ;  ; וודקה|ויסקי ; 
+מותגי בירה ; beer ;  ; גולדסטאר|היינקן ; 
+כלי מטבח ; kitchen_tool ;  ; מחבת|סיר ; 
+דורסים ; raptor ;  ; נשר|עיט ; 
+דגי מאכל ; food_fish|fish ;  ; סלמון|דניס ; 
+דינוזאורים ; dinosaur ;  ; טירנוזאורוס|טריצרטופס ; 
+פרחים ; flower ;  ; ורד|צבעוני ; 
+צמחי מרפא ; medicinal_plant ;  ;  ; 
+איברים פנימיים בגוף האדם ; organ ; unknown? ; לב|כבד ; 
+יסודות כימיים ; element ;  ; חמצן|פחמן ; 
+מתכות ; metal ;  ; ברזל|זהב ; 
+קבוצות כוכבים ; constellation ;  ; אוריון ; 
+פילוסופים יוונים ; philosopher ; country|group=יוון ; אפלטון|סוקרטס ; עמנואל קאנט
+נשיאי ארצות הברית ; us_president ;  ; אברהם לינקולן|ברק אובמה ; 
+חברת כנסת לשעבר ; mk ; gender=2 unknown? ;  ; מנחם בגין
+דיקטטורים ; dictator ;  ; אדולף היטלר|יוסיף סטלין ; 
+דמויות מהתנ"ך ; bible_person ;  ; משה|אברהם ; 
+נביאים ; prophet ;  ; ישעיהו|ירמיהו ; 
+מסכתות בתלמוד ; tractate ;  ; ברכות|שבת ; 
+סופרים ישראלים ; author_il ;  ; עמוס עוז|דויד גרוסמן ; ג'יי קיי רולינג
+ספרים של עמוס עוז ; book ; author=עמוס_עוז ; מיכאל שלי ; הארי פוטר ואבן החכמים
+ספרי הארי פוטר ; book|kids_book ; partof|author=הארי_פוטר ; הארי פוטר ואבן החכמים ; 
+מחזות של שייקספיר ; shakespeare|play ; ?author=ויליאם_שייקספיר ; המלט|רומיאו ויוליה ; 
+אגדות של האחים גרים ; grimm|fairy_tale ;  ; שלגייה|כיפה אדומה ; 
+אלים יווניים ; greek_god ;  ; זאוס|אתנה ; תור
+עיתונים בישראל ; newspaper_il ;  ; ידיעות אחרונות|הארץ ; ניו יורק טיימס
+עיתונאי ישראלי ; journalist_il ;  ;  ; 
+שמות של בנות שמתחילים ב-ש ; first_name ; gender=2 first=ש ; שרה|שירה ; שמעון
+חברת רכב יפנית ; car_brand ; country=יפן ; טויוטה|הונדה ; ב.מ.וו.
+דגמי מכוניות ; car_model ;  ; טויוטה קורולה ; 
+רשתות סופרמרקטים בישראל ; supermarket|retail ; country=ישראל ; שופרסל|רמי לוי ; 
+מותגי שעונים ; watch_brand ;  ; רולקס ; 
+דגמי אייפון ; phone ; maker|unknown=אפל ;  ; 
+משחקי קלפים ; card_game ;  ; פוקר|רמי ; 
+רהיטים ; furniture ;  ; שולחן|כיסא ; 
+דתות ; religion ;  ; יהדות|אסלאם ; 
+ציירת מפורסמת ; painter ; gender=2 ; פרידה קאלו ; פבלו פיקאסו
+נקבו בשם של נהר שעובר בגרמניה ; river ; country=גרמניה ; הריין|דנובה|אלבה ; הנילוס
+משהו שלובשים על הראש ; hat ;  ;  ; 
+זמר שמת צעיר ; singer ; alive=0 unknown ;  ; 
+שחקן קולנוע בריטי שעדיין חי ; actor ; country=בריטניה alive=1 ; יו גרנט|דניאל קרייג ; צ'ארלי צ'פלין
+ראפר אמריקאי ; rapper ; country=ארצות_הברית ; אמינם|טופאק שאקור ; דרייק
+סרטי מארוול ; film ; maker|network|label|partof|unknown=מארוול ;  ; טיטאניק
+שחקנים שזכו בפרס אופיר ; actor|actor_il ; award=פרס_אופיר ; ששון גבאי|אסי דיין ; טום הנקס
+יוטיוברים ; youtuber ;  ;  ; 
+כדורגלנים שזכו בכדור הזהב ; footballer ; award=כדור_הזהב ; ליונל מסי|לוקה מודריץ' ; ערן זהבי
+כדורגלן ארגנטינאי ; footballer ; country=ארגנטינה ; ליונל מסי|דייגו מראדונה ; פלה
+ספורטאי שזכה במדליית זהב אולימפית ; athlete ; award|unknown=מדליית_זהב ;  ; 
+מדינות נאט"ו ; country ; group=נאטו ; טורקיה|קנדה ; רוסיה
+מדינה באמריקה הדרומית שלא מתחילה בב ; country ; continent=דרום_אמריקה notfirst|unknown=ב ;  ; 
+עיר בירה של מדינה באסיה ; capital ; continent=אסיה ; טוקיו|בנגקוק ; פריז
+עיר עם יותר ממיליון תושבים ; city ; pop>1000000 ; ניו יורק|טוקיו ; אילת
+איים בים התיכון ; island ; water=הים_התיכון ; כרתים|סיציליה ; הוואי
+גנים לאומיים ; park_il|national_park ;  ;  ; 
+התנחלויות ; settlement ;  ;  ; 
+תרנגול או עוף אחר שלא יודע לעוף ; bird ; unknown ;  ; 
+דברים שיש במטבח ; kitchen_tool ; unknown? ;  ; 
+סיבות לאחר לעבודה ; - ;  ;  ; 
+זוכה פרס ישראל ; israel_prize ;  ;  ; 
+עורכי דין ישראלים ; lawyer ; country=ישראל ;  ; 
+אנשי עסקים ישראלים ; businessman ; country=ישראל ;  ; 
+אדריכלים ; architect ;  ; אנטוני גאודי|זאהה חדיד ; 
+אסטרונאוטים ; astronaut ;  ; ניל ארמסטרונג|אילן רמון ; 
+רוצחים סדרתיים ; serial_killer ;  ; טד באנדי ; 
+שאלה 4: ציינו מדינה באסיה (30 שניות) ; country ; continent=אסיה ; יפן|תאילנד ; צרפת
+תנושם של זמרת ישראלית ; singer_il ; gender=2 ; ריטה|שרית חדד ; שלמה ארצי
+תנו שם שלעיר בספרד ; city ; country=ספרד ; ברצלונה|סביליה ; רומא
+תנו שם של שחקו כדורגל צרפתי ; footballer ; country=צרפת ; זינדין זידאן|תיירי הנרי ; ליונל מסי
+בעל חיים שמתחיל באות ג' ; animal ; first=ג ; גמל|ג'ירפה ; אריה
+זמרים ששמם הפרטי מתחיל ב-א' ; singer|singer_il ; first=א ; אריק איינשטיין|אייל גולן ; שלמה ארצי
+אגם שהוא לא הכנרת ; lake ; ?no= ;  ; ים כנרת

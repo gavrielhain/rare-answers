@@ -106,14 +106,23 @@ def month(ym):
 
 
 def main():
+    """Writes: title, views of all months, and a steady yearly number.
+
+    News, a premiere or a tournament can bring a page a year of visits in one month. The steady number
+    leaves out the two highest months, so that such a month does not make an item "well known".
+    """
     out, months = sys.argv[1], sys.argv[2:]
-    total = collections.Counter()
+    each = []
     with ThreadPoolExecutor(2) as ex:  # the dumps server allows few connections
-        for v in ex.map(month, months):
-            total.update(v)
+        each = list(ex.map(month, months))
+    total = collections.Counter()
+    for v in each:
+        total.update(v)
     with gzip.open(out, "wt", encoding="utf-8") as f:
         for t, v in total.most_common():
-            f.write(f"{t}\t{v}\n")
+            by_month = sorted(m[t] for m in each)
+            calm = by_month[:-2] if len(by_month) > 4 else by_month
+            f.write(f"{t}\t{v}\t{round(sum(calm) * 12 / len(calm))}\n")
 
 
 if __name__ == "__main__":

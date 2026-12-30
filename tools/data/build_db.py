@@ -5,9 +5,10 @@ usage: build_db.py OUT.db [--report REPORT.txt] [--only key,key,...]
 The build stops when a category definition points to something that does not exist, and prints
 categories that came out suspiciously small.
 """
-import collections, gzip, hashlib, os, re, sqlite3, sys, zlib
+import collections, gzip, hashlib, math, os, re, sqlite3, sys, zlib
 from categories import CATS
 from common import RAW, load, normalize
+from extra import EXTRA
 from hand import HAND, RENAME, WRONG
 
 HEB = re.compile("[א-ת]")
@@ -238,6 +239,12 @@ BIG_RANKS = set("Q37517 Q36602 Q38348 Q36732 Q5867959 Q2889003 Q713623 Q5867051 
                 "Q2361851 Q3238261 Q6054535 Q112082101".split())
 
 
+EXTRA_OF = collections.defaultdict(list)
+for _keys, _names in EXTRA.items():
+    for _k in _keys.split():
+        EXTRA_OF[_k] += _names.split("|")
+MORE_NAMES = collections.defaultdict(set)
+
 FILMS = {"Q11424", "Q5398426", "Q7725634", "Q571", "Q482994", "Q7366"}  # film, series, book, album, song
 
 
@@ -349,6 +356,14 @@ def select(d, rule, report, group=None, names=(), cat_key=None):
                 continue
             fixed.add(q)
             shown[q] = PAREN.sub("", name)
+    for t in EXTRA_OF.get(cat_key, ()):
+        name, q = d.find(t)
+        if not q:
+            print("extra not found:", cat_key, t)
+            continue
+        fixed.add(q)
+        if normalize(shown.setdefault(q, name)) != normalize(name):
+            MORE_NAMES[q].add(name)  # "תרנגול" and "תרנגולת" share one article.
     return out | fixed, strong | fixed, shown
 
 
@@ -430,6 +445,54 @@ def people_names(d):
     return out
 
 
+def fame(d):
+    """How well known each item is, as "visits a year" that three witnesses agree on.
+
+    Visits to Hebrew Wikipedia are the main witness, but they also count people who looked for something
+    else with the same name, or a film of this month. So they are weighed with the visits that items with
+    as many Wikipedia languages usually get, and for places also as many inhabitants. Israeli items are
+    compared with each other, because abroad few write about them.
+    """
+    links = collections.defaultdict(int)
+    for q, n in facts("links"):
+        links[q] = int(n)
+    local = {q for p in ("P17", "P27", "P495", "P1532") for q, vs in d.p(p).items() if "Q801" in vs}
+    people = d.having("P31", {"Q5"})
+    pops = {}
+    for q, vs in d.p("P1082").items():
+        n = [float(v) for v in vs if re.match(r"^\+?[\d.]+$", v)]
+        if q in d.items and q not in people and n and max(n) >= 1:
+            pops[q] = math.log(max(n))
+    out = {}
+    for own in (True, False):
+        some = [q for q in d.items if (q in local) == own]
+        seen = {q: math.log(d.items[q][1] + 20) for q in some}
+        by_links, guess, spread = line([(math.log(links[q] + 1), seen[q]) for q in some])
+        by_people, _, _ = line([(pops[q], seen[q]) for q in some if q in pops])
+        for q in some:
+            x = math.log(links[q] + 1)
+            usual = by_links(x)
+            v = min(seen[q], guess(x) + (3 if own else 2) * spread)
+            if q in pops:
+                x = 0.5 * v + 0.2 * usual + 0.3 * by_people(pops[q])
+            else:
+                x = 0.85 * v + 0.15 * usual if own else 0.7 * v + 0.3 * usual
+            out[q] = max(1, round(math.exp(x)) - 20)
+    return out
+
+
+def line(points):
+    """For points (x, y): the y that stands as high among all y as x does among all x, the best guess of y
+    (least squares, which is always closer to the average), and the usual distance from that guess."""
+    n = len(points)
+    mx, my = sum(x for x, _ in points) / n, sum(y for _, y in points) / n
+    sx = math.sqrt(sum((x - mx) ** 2 for x, _ in points) / n) or 1
+    sy = math.sqrt(sum((y - my) ** 2 for _, y in points) / n)
+    slope = sum((x - mx) * (y - my) for x, y in points) / n / sx ** 2
+    guess = lambda x: my + slope * (x - mx)
+    return lambda x: my + sy / sx * (x - mx), guess, math.sqrt(sum((y - guess(x)) ** 2 for x, y in points) / n)
+
+
 def hebrew_name(d, q):
     if d.items[q][0] in SHOWN:
         return SHOWN[d.items[q][0]]
@@ -461,8 +524,10 @@ def main():
     d.countries = set()
     d.countries = select(d, country_rule, [])[0]
     d.having_human = d.having("P31", {"Q5"})
+    views = fame(d)
     people = people_names(d)
-    views = {q: v[1] for q, v in d.items.items()}
+    for ids in people.values():  # Names have no article; their fame is the number of people who have them.
+        views.update({q: d.items[q][1] for q in ids})
 
     report, chosen, strong_of, shown_as = [], {}, {}, {}
     for c in CATS:
@@ -485,7 +550,7 @@ def main():
                 best[k] = q
         ids = set(best.values())
         if len(ids) > 400:
-            ids = {q for q in ids if views[q] >= 40 or q in shown}
+            ids = {q for q in ids if views[q] >= 25 or q in shown}
         chosen[c["key"]] = ids
         agree = c["rule"].get("agree")
         sure, share, seen = confirmed(d, agree.split("|") if agree else c["names"], ids, strong, ids - strong, set(shown))
@@ -715,7 +780,7 @@ def write(path, d, chosen, strong_of, shown_as, fac, rows_name, aliases, views, 
     db.executescript("""
     PRAGMA page_size=4096; PRAGMA journal_mode=OFF;
     CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID;
-    CREATE TABLE item(id INTEGER PRIMARY KEY, name TEXT NOT NULL, views INTEGER NOT NULL, len INTEGER NOT NULL,
+    CREATE TABLE item(id INTEGER PRIMARY KEY, name TEXT NOT NULL, fame INTEGER NOT NULL, len INTEGER NOT NULL,
       gender INTEGER, birth INTEGER, death INTEGER, year INTEGER, population INTEGER, size REAL);
     CREATE TABLE category(id INTEGER PRIMARY KEY, key TEXT NOT NULL, name TEXT NOT NULL, grp TEXT NOT NULL, size INTEGER NOT NULL,
       classes TEXT NOT NULL);
@@ -769,7 +834,7 @@ def write(path, d, chosen, strong_of, shown_as, fac, rows_name, aliases, views, 
     db.executemany("INSERT INTO facet_name VALUES(?,?,?)", sorted(rows_name))
     al = set()
     for q in used:
-        names = {shown_as.get(q) or hebrew_name(d, q), PAREN.sub("", d.items[q][0]), *d.items[q][2][:10], *aliases.get(q, ())[:6]}
+        names = {shown_as.get(q) or hebrew_name(d, q), PAREN.sub("", d.items[q][0]), *d.items[q][2][:10], *aliases.get(q, ())[:6], *MORE_NAMES.get(q, ())}
         for n in names:
             m = normalize(PAREN.sub("", n))
             if m and max(m) < "\uffff":  # Android and Java see two characters beyond that.

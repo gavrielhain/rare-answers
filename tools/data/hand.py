@@ -3,7 +3,10 @@
 These are only lists of article titles: every title must exist in Hebrew Wikipedia (the build stops
 otherwise), so names, spelling variants and pageviews still come from the sources.
 """
+from extra import CITIES_IL
+
 HAND = {
+    "city_il": CITIES_IL,
     "organ": "לב|כבד|ריאה|כליה|מוח|קיבה|טחול|לבלב|מעי דק|מעי גס|כיס המרה|שלפוחית השתן|רחם|שחלה|אשך|ערמונית|עין|אוזן|אף|פה|"
              "לשון=לשון (איבר)|שן|יד|רגל|אצבע|אגודל|מרפק|ברך|כתף|צוואר|ראש|גב=גב (גוף האדם)|בטן|חזה=בית החזה|עור|שיער|ציפורן|שפתיים|סנטר=סנטר (איבר)|לחי=לחי (איבר)|מצח|גבה|ריס|"
              "קרסול|עקב=עקב (איבר)|ירך|שוק=שוק (איבר)|ישבן|טבור|גרון|שקדים=שקדי החך|לוע|ושט|קנה הנשימה|סרעפת|תוספתן|בלוטת התריס|בלוטת יותרת המוח|בלוטת יותרת הכליה|"

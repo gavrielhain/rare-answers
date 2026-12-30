@@ -53,8 +53,42 @@ class EngineTest {
         assertEquals(all.map { it.level }, all.map { it.level }.sorted())
         val common = engine.pick(engine.ask("מדינה"), 1, emptySet())!!.main
         val rare = engine.pick(engine.ask("מדינה"), 7, emptySet())!!.main
-        assertTrue(common.views > rare.views * 3)
+        assertTrue(common.fame > rare.fame * 3)
         assertTrue(rare.confidence >= Confidence.MEDIUM)
+    }
+
+    @Test
+    fun theRarestLevelsAreInTheLessKnownHalf() {
+        for (size in 1..3000) {
+            val levels = (0 until size).map { Engine.level(it, size) }
+            assertEquals("$size", levels.sorted(), levels)
+            if (size > 1) assertEquals("$size", 1 to 7, levels.first() to levels.last())
+            if (size >= 7) assertEquals("$size", 7, levels.distinct().size)
+            assertTrue("$size", size == 1 || levels.indexOf(7) * 2 >= size)
+            assertTrue("$size", size < 20 || (levels.indexOf(6) + 1) * 2 >= size)
+        }
+    }
+
+    @Test
+    fun theChosenLevelIsUsedInEveryBigCategory() {
+        for (c in engine.parser.categories.filter { it.size >= 20 }) {
+            val set = engine.answers(engine.parser.parseAs(c.name, c).copy(filters = emptyList(), unknown = emptyList()))
+            for (level in 1..7) {
+                val pick = engine.pick(set, level, emptySet())!!
+                assertEquals("${c.key} $level", level, pick.main.level)
+                assertTrue("${c.key} $level ${pick.others}", pick.others.all { kotlin.math.abs(it.level - level) <= if (set.all.size < 40) 2 else 1 })
+                if (level == 7) assertTrue(c.key, pick.main.rank * 2 >= set.all.size)
+            }
+        }
+    }
+
+    @Test
+    fun everyCityInIsraelIsThere() {
+        val names = names("ערים בישראל")
+        assertTrue("${names.size}", names.size >= 80)
+        for (n in listOf("ירושלים", "אילת", "אום אל-פחם", "באר יעקב", "מודיעין עילית", "קלנסווה", "טמרה", "כפר קרע", "גני תקווה")) assertTrue(n, n in names)
+        val famous = names.take(20)
+        for (level in 5..7) assertTrue(engine.pick(engine.ask("ערים בישראל"), level, emptySet())!!.main.name !in famous)
     }
 
     @Test
@@ -74,8 +108,8 @@ class EngineTest {
     fun rarerAndSaferMoveInTheRightDirection() {
         val set = engine.ask("ציפור")
         val from = engine.pick(set, 4, emptySet())!!.main
-        assertTrue(engine.step(set, from, 1, emptySet())!!.views <= from.views)
-        assertTrue(engine.step(set, from, -1, emptySet())!!.views >= from.views)
+        assertTrue(engine.step(set, from, 1, emptySet())!!.fame <= from.fame)
+        assertTrue(engine.step(set, from, -1, emptySet())!!.fame >= from.fame)
     }
 
     @Test
